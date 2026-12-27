@@ -8,6 +8,7 @@ from asm_display.highlight import highlight_assembly
 from code_editor.buffer import Position
 from code_editor.editing import Editor
 from code_editor.includes import inspect_includes
+from compiler.models import RunResult
 from config.settings import INCLUDE_CATEGORIES, MAX_INCLUDE_DESCRIPTION, get_include_references
 from terminal_kernel.types import Click, Key, Span, Style, Wheel
 
@@ -143,6 +144,49 @@ class IncludePickerTests(unittest.TestCase):
             [span.style for span in active.frame.rows[active.layout.includes.row]
              if span.text == "  1 "][1], Style.GUTTER_ACTIVE,
         )
+
+    def test_first_include_row_click_only_activates_then_second_click_inserts(self):
+        page = self.app.compose_screen()
+        hit = next(hit for hit in page.hits if hit.action and hit.action.startswith("include:"))
+        self.dispatch(Click(hit.rect.row, hit.rect.column))
+        name = hit.action.removeprefix("include:")
+        self.assertEqual(self.app.router.focus, "includes")
+        self.assertNotIn(f"#include <{name}>", self.app.editor.buffer.text)
+        self.dispatch(Click(hit.rect.row, hit.rect.column))
+        self.assertIn(f"#include <{name}>", self.app.editor.buffer.text)
+
+
+class SourceDiagnosticTests(unittest.TestCase):
+    def test_source_actions_are_colored_only_when_source_is_active(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        app.router.focus = "source_controls"
+        row = app.compose_screen().frame.rows[2]
+        self.assertIn(Span("<Run>", Style.RUN_ACTIVE), row)
+        self.assertIn(Span("[Reset]", Style.RESET_ACTIVE), row)
+        self.assertIn(Span("[Clear]", Style.CLEAR_ACTIVE), row)
+        app.router.focus = "assembly"
+        row = app.compose_screen().frame.rows[2]
+        self.assertIn(Span("[Run]", Style.HEADER_INACTIVE), row)
+        self.assertIn(Span("[Reset]", Style.HEADER_INACTIVE), row)
+        self.assertIn(Span("[Clear]", Style.HEADER_INACTIVE), row)
+
+    def test_build_location_highlights_error_suffix_only_for_matching_source(self):
+        source = "int main() {\n  bad();\n}"
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        app.editor.replace_source(source)
+        app.publish_result(RunResult(source, "g++", False, "Build", output=("main.cpp:2:3: error",)))
+        page = app.compose_screen()
+        source_row = page.frame.rows[page.layout.source.row + 1]
+        self.assertIn(Span("  ", Style.NORMAL), source_row)
+        self.assertIn(Span("bad", Style.ERROR_LINE), source_row)
+
+        app.editor.key(Key("text", "x"), page.layout.source.height)
+        page = app.compose_screen()
+        self.assertFalse(any(span.style == Style.ERROR_LINE for span in page.frame.rows[page.layout.source.row]))
 
 
 class AssemblyHighlightTests(unittest.TestCase):

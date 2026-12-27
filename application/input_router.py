@@ -105,9 +105,12 @@ class InputRouter:
     def click(self, click: Click, screen) -> Action | None:
         for hit in screen.hits:
             if hit.rect.contains(click.row, click.column):
+                pane_was_active = self.focus in ("includes", "includes_filters")
                 self.set_focus(hit.group)
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
+                    if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
+                        return None
                     return Action("activate", hit.action)
                 return Action(
                     "place_caret", hit.group,

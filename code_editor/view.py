@@ -7,6 +7,7 @@ from code_editor.buffer import Position
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Cursor, Span, Style
 from application.viewport import fade_overflow
+from result_display.errors import SourceErrorLocation
 
 
 def source_controls(editor, can_run: bool) -> tuple[Control, ...]:
@@ -37,6 +38,23 @@ def highlight_line(line: str):
     return tuple(Span("".join(group), style) for style, group in groupby(line, character_style))
 
 
+def highlight_error_suffix(spans, column: int):
+    """Overlay the error background from a source character through the line end."""
+    result = []
+    offset = 0
+    for span in spans:
+        end = offset + len(span.text)
+        if end <= column:
+            result.append(span)
+        elif offset >= column:
+            result.append(Span(span.text, Style.ERROR_LINE))
+        else:
+            split = column - offset
+            result.extend((Span(span.text[:split], span.style), Span(span.text[split:], Style.ERROR_LINE)))
+        offset = end
+    return tuple(span for span in result if span.text)
+
+
 class EditorView:
     def __init__(self):
         self.top = self.left = 0
@@ -61,16 +79,21 @@ class EditorView:
     def resume_caret_tracking(self) -> None:
         self._scroll_revision = None
 
-    def render(self, editor, width, height):
+    def render(self, editor, width, height, error_location: SourceErrorLocation | None = None):
         lines, caret = editor.buffer.lines, editor.buffer.caret
         column = cell_width(lines[caret.row][:caret.column])
         self.clamp_top(len(lines), height)
         if self._scroll_revision != editor.revision:
             self.keep_caret_visible(lines, caret, column, width, height)
-        key = editor.revision, self.top, self.left, width, height
+        key = editor.revision, self.top, self.left, width, height, error_location
         if key != self._key:
             rows = tuple(
-                fit_row(highlight_line(lines[row]) if row < len(lines) else (), width, self.left)
+                fit_row(
+                    highlight_error_suffix(highlight_line(lines[row]), error_location.column)
+                    if error_location is not None and row < len(lines) and row == error_location.row
+                    else highlight_line(lines[row]) if row < len(lines) else (),
+                    width, self.left,
+                )
                 for row in range(self.top, self.top + height)
             )
             self._rows = fade_overflow(rows, self.top, len(lines))

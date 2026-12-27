@@ -23,6 +23,7 @@ class ControlHit:
 
 def render_controls(
     row: ControlRow, width: int, focus: str | None, style: Style, disabled_style: Style,
+    active_styles: dict[str, Style] | None = None,
 ) -> tuple[Row, tuple[ControlHit, ...]]:
     prefix_width = min(width, cell_width(row.prefix))
     prefix = fit_row((Span(row.prefix, style),), prefix_width)
@@ -35,7 +36,8 @@ def render_controls(
             spans.append(Span(row.separator, style))
             column += cell_width(row.separator, column)
         label = focused_label(control.label) if control.action == focus else control.label
-        spans.append(Span(label, style if control.enabled else disabled_style))
+        control_style = active_styles.get(control.action, style) if active_styles else style
+        spans.append(Span(label, control_style if control.enabled else disabled_style))
         end = column + cell_width(control.label, column)
         if control.enabled:
             controls.append(ControlHit(column, end, control.action))

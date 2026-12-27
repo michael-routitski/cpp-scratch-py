@@ -93,6 +93,10 @@ class Style(Enum):
     PARENTHESIS = auto()
     BRACE = auto()
     ASM_COMMENT = auto()
+    ERROR_LINE = auto()
+    RUN_ACTIVE = auto()
+    RESET_ACTIVE = auto()
+    CLEAR_ACTIVE = auto()
 
 
 class Color(Enum):
@@ -108,6 +112,7 @@ class Color(Enum):
     OVERFLOW_STRONG = (240, 8, 7)
     GREEN = (2, 2, 2)
     RED = (1, 1, 1)
+    ERROR_BACKGROUND = (52, 1, 1)
     MAGENTA = (5, 5, 5)
     CYAN = (6, 6, 6)
     YELLOW = (3, 3, 3)
@@ -143,6 +148,10 @@ APPEARANCES = {
     Style.PARENTHESIS: Appearance(Color.CYAN, bold=True),
     Style.BRACE: Appearance(Color.YELLOW, bold=True),
     Style.ASM_COMMENT: Appearance(Color.OVERFLOW_SOFT, dim_fallback=True),
+    Style.ERROR_LINE: Appearance(Color.WHITE, Color.ERROR_BACKGROUND),
+    Style.RUN_ACTIVE: Appearance(Color.GREEN, Color.PANE_ACTIVE, bold=True),
+    Style.RESET_ACTIVE: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
+    Style.CLEAR_ACTIVE: Appearance(Color.RED, Color.PANE_ACTIVE, bold=True),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
 }

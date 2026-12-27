@@ -3,6 +3,7 @@
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
 from application.viewport import TextViewport
+from result_display.errors import SourceErrorLocation, parse_source_error
 
 
 class ResultBuffer(TextViewport):
@@ -10,10 +11,14 @@ class ResultBuffer(TextViewport):
         super().__init__()
         self.command = ""
         self.success = None
+        self.source = ""
+        self.error_location: SourceErrorLocation | None = None
 
     def update(self, result):
         self.command = result.command
         self.success = result.success
+        self.source = result.source
+        self.error_location = parse_source_error(result.output) if not result.success else None
         self.replace(result.output)
 
     def header(self, width: int, focused: bool = False, margin: int = 0):
