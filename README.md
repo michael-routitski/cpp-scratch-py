@@ -58,6 +58,12 @@ Includes lists common C++17 and POSIX headers from `config/includes.csv`. Choose
 
 Dimmed text at the top or bottom of a pane indicates that more lines are available in that direction. The color palette, keyboard reference, and shared defaults are in `config/settings.py`.
 
+## OS Support
+
+- Linux ✅
+- MacOS ⚠️ Likely - Untested
+- Windows 🗒️ TODO
+
 ## Build and export
 
 The scratchpad compiles with C++17, generates assembly with the same options, then runs the executable with EOF on stdin. It uses a two-second timeout per version probe, 15 seconds per compiler stage, and five seconds for execution. The run command is displayed with its original temporary paths, which are cleaned up after the run.
