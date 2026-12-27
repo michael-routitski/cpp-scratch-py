@@ -8,7 +8,8 @@ Created to satify the need to run similar tool in the local terminal with locall
 
 ## Screenshot
 
-![terminal preview](README.media/cpp-scratch-py-1.jpg)
+<img width="1919" height="1036" alt="cpp-scratch-py-1" src="https://github.com/user-attachments/assets/59b342a7-8f1b-4592-877a-f4c1615cb7be" />
+
 
 ## Install and run
 
