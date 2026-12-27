@@ -2,6 +2,14 @@
 
 A terminal scratchpad for compiling and running small C++ programs, inspecting their assembly, and saving experiments as Markdown.
 
+Inspired by **Compiler Explorer** (https://godbolt.org/)
+
+Created to satify the need to run similar tool in the local terminal with locally installed build toolchains.
+
+## Screenshot
+
+![terminal preview](README.media/cpp-scratch-py-1.jpg)
+
 ## Install and run
 
 Use Linux, Python 3.10 or later with curses, and at least one C++ driver and its toolchain on `PATH`. The application uses the Python standard library.
