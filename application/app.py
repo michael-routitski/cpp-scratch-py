@@ -140,6 +140,8 @@ class Application:
             self.start_run(worker)
         elif name == "activate":
             self.activate(action.value, worker)
+        elif name == "select_include":
+            self.includes.select_name(action.value)
         elif name == "source":
             self.composer.editor_view.resume_caret_tracking()
             self.editor.key(action.key, layout.source.height)

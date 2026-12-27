@@ -110,7 +110,7 @@ class InputRouter:
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
                     if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
-                        return None
+                        return Action("select_include", hit.action.removeprefix("include:"))
                     return Action("activate", hit.action)
                 return Action(
                     "place_caret", hit.group,

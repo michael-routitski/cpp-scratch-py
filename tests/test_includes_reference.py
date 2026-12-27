@@ -151,6 +151,7 @@ class IncludePickerTests(unittest.TestCase):
         self.dispatch(Click(hit.rect.row, hit.rect.column))
         name = hit.action.removeprefix("include:")
         self.assertEqual(self.app.router.focus, "includes")
+        self.assertEqual(self.app.includes.selected_name(), name)
         self.assertNotIn(f"#include <{name}>", self.app.editor.buffer.text)
         self.dispatch(Click(hit.rect.row, hit.rect.column))
         self.assertIn(f"#include <{name}>", self.app.editor.buffer.text)
