@@ -3,12 +3,12 @@
 import unittest
 from unittest.mock import Mock
 
-from app import Application
+from application.app import Application
 from compiler.models import CompilerDriver, CompilerInventory
 from config.settings import APPEARANCES, Style
 from pathlib import Path
 from terminal_kernel.types import Key, Span
-from viewport import fade_overflow
+from application.viewport import fade_overflow
 
 
 class NavigationTests(unittest.TestCase):
@@ -21,13 +21,13 @@ class NavigationTests(unittest.TestCase):
         groups = {name: row.controls for name, row in app.control_rows().items()}
         return app.router.route(Key(f"focus_{direction}"), groups, app.compose_screen())
 
-    def test_arrows_follow_pane_geometry_and_restore_last_split_pane(self):
+    def test_arrows_follow_pane_geometry_and_restore_last_lower_pane(self):
         app = self.make_application()
         for direction, pane in (
             ("right", "assembly"), ("right", "assembly"), ("left", "source"),
-            ("right", "assembly"), ("down", "output"), ("down", "directory"),
-            ("down", "directory"), ("up", "output"), ("up", "assembly"),
-            ("left", "source"), ("down", "output"), ("up", "source"),
+            ("right", "assembly"), ("down", "includes"), ("down", "directory"),
+            ("down", "directory"), ("up", "includes"), ("up", "assembly"),
+            ("left", "source"), ("down", "output"), ("right", "includes"), ("left", "output"), ("up", "source"),
         ):
             with self.subTest(direction=direction, pane=pane):
                 self.move(app, direction)

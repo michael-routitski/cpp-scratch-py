@@ -1,7 +1,7 @@
 """Edit the export path and prepare footer controls, feedback, and caret."""
 
 from config.settings import PATH_GUTTER
-from control_rows import ControlRow
+from application.control_rows import ControlRow
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Span, Style
 

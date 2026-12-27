@@ -6,7 +6,7 @@ from itertools import groupby
 from code_editor.buffer import Position
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Cursor, Span, Style
-from viewport import fade_overflow
+from application.viewport import fade_overflow
 
 
 def source_controls(editor, can_run: bool) -> tuple[Control, ...]:

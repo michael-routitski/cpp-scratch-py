@@ -11,14 +11,15 @@ from compiler.discovery import discover_compilers
 from compiler.models import CompilerInventory, RunRequest, RunResult
 from compiler.options import CompilerSelection
 from compiler.run import run_source
-from control_rows import ControlRow
+from application.control_rows import ControlRow
 from export.markdown import ExportSnapshot
 from export.save import save_snapshot
 from export.view import SAVE, ExportView
-from input_router import InputRouter
+from application.input_router import InputRouter
+from includes_display.view import IncludesView
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
-from screen import FrameComposer
+from application.screen import FrameComposer
 from terminal_kernel.types import Key
 
 
@@ -33,6 +34,7 @@ class Application:
         self.options_view = OptionsView()
         self.assembly = AssemblyBuffer()
         self.output = ResultBuffer()
+        self.includes = IncludesView()
         self.export = ExportView()
         self.router = InputRouter()
         self.composer = FrameComposer()
@@ -82,12 +84,14 @@ class Application:
         return {
             "compiler": compiler, "options": options,
             "source_controls": ControlRow("Source ", source_controls(self.editor, can_run)),
+            "includes_filters": self.includes.filters(),
         }
 
     def compose_screen(self):
         height, width = self.terminal.size()
+        self.includes.refresh(self.editor)
         return self.composer.compose(
-            height, width, self.editor, self.assembly, self.output, self.export,
+            height, width, self.editor, self.assembly, self.output, self.includes, self.export,
             self.control_rows(), self.router, self.run_job is not None,
         )
 
@@ -141,6 +145,13 @@ class Application:
             self.editor.key(action.key, layout.source.height)
         elif name == "directory":
             self.export.key(action.key)
+        elif name == "includes":
+            if action.key.name == "enter" or action.key == Key("text", " "):
+                header = self.includes.selected_name()
+                if header is not None:
+                    self.editor.insert_include(header)
+            else:
+                self.includes.move(action.key.name, layout.includes.height)
         elif name == "place_caret":
             self.place_caret(action, layout)
         elif name == "scroll_lines":
@@ -158,6 +169,8 @@ class Application:
         elif pane == "output":
             rect = layout.output
             self.output.scroll_lines(lines, rect.width, rect.height)
+        elif pane == "includes":
+            self.includes.scroll_lines(lines, layout.includes.height)
 
     def place_caret(self, action, layout) -> None:
         if action.value == "source":
@@ -170,6 +183,12 @@ class Application:
             self.selection.select(action.removeprefix("driver:"))
         elif action.startswith("flag:"):
             self.selection.change_option(action.removeprefix("flag:"))
+        elif action.startswith("category:"):
+            self.includes.change_category(action.removeprefix("category:"))
+        elif action.startswith("include:"):
+            name = action.removeprefix("include:")
+            self.includes.select_name(name)
+            self.editor.insert_include(name)
         elif action in ("undo", "redo"):
             self.editor.apply_history(action)
         elif action == "reset":

@@ -1,4 +1,4 @@
-"""Calculate screen and pane geometry with a responsive source/assembly split."""
+"""Calculate screen geometry for two responsive left/right pane pairs."""
 
 from dataclasses import dataclass
 
@@ -29,6 +29,7 @@ class Layout:
     source: Rect
     assembly: Rect
     output: Rect
+    includes: Rect
     export_header: int
     export_field: int
     source_gutter: int
@@ -55,7 +56,8 @@ def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines
     return Layout(
         Rect(3, 0, source_width, split_height - 1),
         Rect(3, source_width, assembly_width, split_height - 1),
-        Rect(4 + split_height, 0, width, output_height - 2),
+        Rect(4 + split_height, 0, source_width, output_height - 2),
+        Rect(4 + split_height, source_width, assembly_width, output_height - 2),
         height - 3, height - 2,
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
     )

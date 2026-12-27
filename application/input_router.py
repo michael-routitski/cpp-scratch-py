@@ -10,10 +10,12 @@ FOCUS_NEIGHBORS = {
     "options": {"up": "compiler", "down": "source_controls"},
     "source_controls": {"up": "options", "down": "source", "right": "assembly"},
     "source": {"up": "source_controls", "down": "output", "right": "assembly"},
-    "assembly": {"up": "options", "down": "output", "left": "source"},
-    "output": {"down": "directory"},
-    "save": {"up": "output", "down": "directory"},
-    "directory": {"up": "output"},
+    "assembly": {"up": "options", "down": "includes", "left": "source"},
+    "output": {"up": "source", "down": "directory", "right": "includes"},
+    "includes": {"up": "assembly", "down": "directory", "left": "output"},
+    "includes_filters": {"up": "assembly", "down": "directory", "left": "output"},
+    "save": {"down": "directory"},
+    "directory": {},
 }
 LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
 
@@ -31,7 +33,7 @@ class Action:
 class InputRouter:
     def __init__(self):
         self.focus = "source"
-        self.last_split_pane = "source"
+        self.last_lower_pane = "output"
         self.selected = {}
 
     def active_control(self, group: str, controls):
@@ -60,6 +62,12 @@ class InputRouter:
             return None
         if event.name in LINE_CLIPBOARD_ACTIONS:
             return Action("activate", event.name) if self.focus in ("source", "source_controls") else None
+        if self.focus in ("includes", "includes_filters"):
+            if event.name == "tab":
+                self.set_focus("includes_filters" if self.focus == "includes" else "includes")
+                return None
+            if event.name in ("undo", "redo"):
+                return Action("activate", event.name)
         if self.focus in groups:
             return self.control_key(event, groups[self.focus])
         if self.focus == "directory" and event.name == "enter":
@@ -67,8 +75,8 @@ class InputRouter:
         return Action(self.focus, key=event)
 
     def move_focus(self, direction: str, groups) -> None:
-        if self.focus == "output" and direction == "up":
-            self.set_focus(self.last_split_pane)
+        if self.focus in ("save", "directory") and direction == "up":
+            self.set_focus(self.last_lower_pane)
             return
         group = FOCUS_NEIGHBORS[self.focus].get(direction)
         while group in groups and self.active_control(group, groups[group]) is None:
@@ -78,8 +86,8 @@ class InputRouter:
 
     def set_focus(self, group: str) -> None:
         self.focus = group
-        if group in ("source", "source_controls", "assembly"):
-            self.last_split_pane = "assembly" if group == "assembly" else "source"
+        if group in ("output", "includes", "includes_filters"):
+            self.last_lower_pane = "output" if group == "output" else "includes"
 
     def control_key(self, key: Key, controls) -> Action | None:
         action = self.active_control(self.focus, controls)
@@ -108,7 +116,7 @@ class InputRouter:
         return None
 
     def wheel(self, event: Wheel, layout) -> Action | None:
-        for group in ("source", "assembly", "output"):
+        for group in ("source", "assembly", "output", "includes"):
             if getattr(layout, group).contains(event.row, event.column):
                 return Action("scroll_lines", group, lines=event.steps * WHEEL_LINES)
         return None

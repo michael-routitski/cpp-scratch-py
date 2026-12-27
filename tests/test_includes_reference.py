@@ -1,0 +1,128 @@
+"""Test the include catalog, source insertion and assembly token styles."""
+
+import unittest
+from unittest.mock import Mock
+
+from application.app import Application
+from asm_display.highlight import highlight_assembly
+from code_editor.buffer import Position
+from code_editor.editing import Editor
+from code_editor.includes import inspect_includes
+from config.settings import INCLUDE_CATEGORIES, MAX_INCLUDE_DESCRIPTION, get_include_references
+from terminal_kernel.types import Click, Key, Span, Style, Wheel
+
+
+class IncludeEditTests(unittest.TestCase):
+    def test_conditional_headers_are_recognized_and_insertion_stays_outside(self):
+        source = (
+            '  # include "vector"\n'
+            '/*\n#include <set>\n*/\n'
+            '#if ENABLE_ARRAY\n#include <array>\n'
+            '#ifdef ENABLE_MAP\n#include <map>\n#endif\n#endif\n'
+            'int main() {}'
+        )
+        editor = Editor()
+        editor.replace_source(source)
+        editor.buffer.caret = Position(10, 4)
+        self.assertEqual(inspect_includes(source).headers, {"vector", "array", "map"})
+        editor.insert_include("array")
+        self.assertEqual(editor.buffer.text, source)
+        editor.insert_include("set")
+        expected = source.replace("#endif\nint main", "#endif\n#include <set>\nint main")
+        self.assertEqual(editor.buffer.text, expected)
+        self.assertEqual(editor.buffer.caret, Position(11, 4))
+        editor.apply_history("undo")
+        self.assertEqual((editor.buffer.text, editor.buffer.caret), (source, Position(10, 4)))
+
+    def test_inserts_in_empty_source_and_at_end_without_a_trailing_newline(self):
+        editor = Editor()
+        editor.insert_include("vector")
+        self.assertEqual(editor.buffer.text, "#include <vector>\n")
+        editor.replace_source("#include <vector>")
+        editor.insert_include("map")
+        self.assertEqual(editor.buffer.text, "#include <vector>\n#include <map>")
+
+    def test_ignores_directive_text_in_a_raw_string(self):
+        source = 'auto example = R"tag(\n#include <map>\n)tag";\n#include <vector>'
+        self.assertEqual(inspect_includes(source).headers, {"vector"})
+
+
+class IncludePickerTests(unittest.TestCase):
+    def setUp(self):
+        terminal = Mock()
+        terminal.size.return_value = (25, 130)
+        self.app = Application(terminal, Mock(), Mock())
+        self.worker = Mock()
+
+    def dispatch(self, event):
+        page = self.app.compose_screen()
+        groups = {name: row.controls for name, row in self.app.control_rows().items()}
+        action = self.app.router.route(event, groups, page)
+        if action:
+            self.app.dispatch(action, page.layout, self.worker)
+
+    def click(self, name):
+        page = self.app.compose_screen()
+        hit = next(hit for hit in page.hits if hit.action == name)
+        self.dispatch(Click(hit.rect.row, hit.rect.column))
+
+    def test_catalog_filters_excludes_included_headers_and_supports_click_undo(self):
+        references = get_include_references()
+        self.assertEqual({entry.category for entry in references}, set(INCLUDE_CATEGORIES))
+        self.assertTrue(all(len(entry.description) <= MAX_INCLUDE_DESCRIPTION for entry in references))
+        self.app.compose_screen()
+        self.assertFalse({"cstdint", "iostream"} & {entry.name for entry in self.app.includes.entries})
+
+        self.click("category:STL")
+        self.app.compose_screen()
+        self.assertTrue(all(entry.category == "STL" for entry in self.app.includes.entries))
+        self.click("include:algorithm")
+        self.app.compose_screen()
+        self.assertIn("#include <iostream>\n#include <algorithm>\n", self.app.editor.buffer.text)
+        self.assertNotIn("algorithm", {entry.name for entry in self.app.includes.entries})
+        self.dispatch(Key("undo"))
+        self.app.compose_screen()
+        self.assertNotIn("#include <algorithm>", self.app.editor.buffer.text)
+        self.assertIn("algorithm", {entry.name for entry in self.app.includes.entries})
+        self.click("category:STL")
+        self.assertIsNone(self.app.includes.category)
+
+    def test_filter_toolbar_keyboard_and_mouse_wheel(self):
+        for key in ("focus_right", "focus_down", "tab", "right", "enter", "tab"):
+            self.dispatch(Key(key))
+        self.assertEqual(self.app.router.focus, "includes")
+        self.assertEqual(self.app.includes.category, "strings")
+        box = self.app.compose_screen().layout.includes
+        self.dispatch(Wheel(box.row, box.column, 1))
+        self.assertGreater(self.app.includes.top, 0)
+        name = self.app.includes.selected_name()
+        self.dispatch(Key("enter"))
+        self.assertIn(f"#include <{name}>", self.app.editor.buffer.text)
+
+    def test_aligned_headers_keep_the_first_text_column_on_both_sides(self):
+        page = self.app.compose_screen()
+        layout = page.layout
+        header = "".join(span.text for span in page.frame.rows[layout.source.row - 1])
+        lower = "".join(span.text for span in page.frame.rows[layout.output.row - 2])
+        self.assertEqual(layout.source.width, layout.assembly.width)
+        self.assertEqual(layout.output.width, layout.includes.width)
+        self.assertEqual(header.index("Source"), layout.source_text.column)
+        self.assertEqual(header.index("Assembly"), layout.assembly_text.column)
+        self.assertEqual(lower.index("Output"), layout.source_text.column)
+        self.assertEqual(lower.index("Includes"), layout.assembly_text.column)
+
+
+class AssemblyHighlightTests(unittest.TestCase):
+    def test_att_tokens_and_comments_keep_the_original_text(self):
+        line = "\tmovl $-0x10, %eax # immediate $1 and register %rax"
+        spans = highlight_assembly(line)
+        self.assertEqual("".join(span.text for span in spans), line)
+        self.assertIn(Span("$-0x10", Style.PARENTHESIS), spans)
+        self.assertIn(Span("%eax", Style.DIRECTIVE), spans)
+        self.assertIn(Span("# immediate $1 and register %rax", Style.ASM_COMMENT), spans)
+        self.assertEqual(highlight_assembly("main:"), (Span("main:", Style.BRACE),))
+        self.assertTrue(all(span.style == Style.NORMAL for span in highlight_assembly('.string "# $1 %eax"')))
+
+
+if __name__ == "__main__":
+    unittest.main()

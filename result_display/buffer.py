@@ -2,7 +2,7 @@
 
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
-from viewport import TextViewport
+from application.viewport import TextViewport
 
 
 class ResultBuffer(TextViewport):
@@ -16,10 +16,10 @@ class ResultBuffer(TextViewport):
         self.success = result.success
         self.replace(result.output)
 
-    def header(self, width: int, focused: bool = False):
+    def header(self, width: int, focused: bool = False, margin: int = 0):
         style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
         command = f"  {self.command}" if self.command else ""
-        return fit_row((Span("Output", style), Span(command, style)), width, fill=style)
+        return fit_row((Span(" " * margin, style), Span("Output", style), Span(command, style)), width, fill=style)
 
     def status(self, width: int):
         if self.success is None:

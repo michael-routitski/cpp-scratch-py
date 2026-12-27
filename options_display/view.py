@@ -3,7 +3,7 @@
 from collections import Counter
 
 from config.settings import COMPILER_FAMILIES
-from control_rows import ControlRow
+from application.control_rows import ControlRow
 from terminal_kernel.types import Control
 
 

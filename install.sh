@@ -31,13 +31,12 @@ check_destinations() {
 
 stage_runtime() {
     mkdir -- "$work_dir/app"
-    for module in main.py app.py control_rows.py input_router.py layout.py screen.py viewport.py; do
-        cp -- "$source_dir/$module" "$work_dir/app/"
-    done
-    for package in asm_display code_editor compiler config export file_kernel options_display result_display terminal_kernel; do
+    cp -- "$source_dir/main.py" "$work_dir/app/"
+    for package in application asm_display code_editor compiler config export file_kernel includes_display options_display result_display terminal_kernel; do
         mkdir -- "$work_dir/app/$package"
         cp -- "$source_dir/$package/"*.py "$work_dir/app/$package/"
     done
+    cp -- "$source_dir/config/template.cpp" "$source_dir/config/includes.csv" "$work_dir/app/config/"
     : > "$work_dir/app/$marker"
 }
 

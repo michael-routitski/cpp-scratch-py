@@ -1,6 +1,6 @@
 """Start the Linux C++ scratchpad with its POSIX backend implementations."""
 
-from app import Application
+from application.app import Application
 from compiler.process_posix import PosixProcesses
 from file_kernel.file_posix import PosixFiles
 from terminal_kernel.terminal_posix import open_terminal

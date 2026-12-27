@@ -3,15 +3,16 @@
 from dataclasses import dataclass
 
 from code_editor.view import EditorView
-from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SHORTCUTS
-from control_rows import ControlRow, render_controls
-from layout import Layout, Rect, screen_layout
+from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
+from application.control_rows import ControlRow, render_controls
+from application.layout import Layout, Rect, screen_layout
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
 
 MENU_GROUPS = ("compiler", "options")
 PANE_GROUPS = {
     "source_controls": ("source", "source_controls"),
+    "includes_filters": ("includes", "includes_filters"),
     "save": ("save", "directory"),
 }
 
@@ -34,7 +35,7 @@ class FrameComposer:
     def __init__(self):
         self.editor_view = EditorView()
 
-    def compose(self, height, width, editor, assembly, output, export, controls, router, running):
+    def compose(self, height, width, editor, assembly, output, includes, export, controls, router, running):
         layout = screen_layout(height, width, len(editor.buffer.lines), len(assembly.lines))
         if layout is None:
             return resize_notice(height, width)
@@ -47,11 +48,10 @@ class FrameComposer:
         if router.focus == "source" and editor_cursor is not None:
             cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
 
-        rows.append(output.header(width, focused=router.focus == "output"))
-        rows.append(output.status(width))
-        rows.extend(output.rows(width, layout.output.height))
-        hits.append(HitRegion(layout.output, "output"))
-        rows.append(control_line(export.header(), "save", layout.export_header, width, router, hits))
+        self.lower_panes(rows, hits, layout, output, includes, controls, router)
+        rows.append(control_line(
+            export.header(), "save", layout.export_header, width, router, hits, margin=len(PATH_GUTTER),
+        ))
         directory, caret = export.field(width, focused=router.focus in PANE_GROUPS["save"])
         rows.append(directory)
         hits.append(HitRegion(Rect(layout.export_field, 0, width, 1), "directory"))
@@ -64,8 +64,11 @@ class FrameComposer:
         source, right = layout.source, layout.assembly
         title = control_line(
             controls["source_controls"], "source_controls", source.row - 1, source.width, router, hits,
+            margin=layout.source_gutter,
         )
-        assembly_title = assembly.header(right.width, running, focused=router.focus == "assembly")
+        assembly_title = assembly.header(
+            right.width, running, focused=router.focus == "assembly", margin=layout.assembly_gutter,
+        )
         rows.append((*title, *assembly_title))
         code, cursor = self.editor_view.render(editor, layout.source_text.width, source.height)
         machine_code = assembly.rows(layout.assembly_text.width, right.height)
@@ -81,6 +84,30 @@ class FrameComposer:
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
 
+    def lower_panes(self, rows, hits, layout, output, includes, controls, router):
+        left, right = layout.output, layout.includes
+        output_title = output.header(left.width, focused=router.focus == "output", margin=layout.source_gutter)
+        focused = router.focus in PANE_GROUPS["includes_filters"]
+        style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+        includes_title = fit_row(
+            (Span(" " * layout.assembly_gutter, style), Span("Includes", style)), right.width, fill=style,
+        )
+        filters = control_line(
+            controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
+            column=right.column,
+        )
+        rows.append((*output_title, *includes_title))
+        rows.append((*output.status(left.width), *filters))
+        results = output.rows(left.width, left.height)
+        references = includes.rows(right.width, right.height, router.focus == "includes")
+        rows.extend((*result, *reference) for result, reference in zip(results, references))
+        hits.append(HitRegion(left, "output"))
+        hits.extend(
+            HitRegion(Rect(right.row + index, right.column, right.width, 1), "includes", f"include:{name}")
+            for index, name in enumerate(includes.visible_names(right.height))
+        )
+        hits.append(HitRegion(right, "includes"))
+
 
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
     style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
@@ -94,7 +121,7 @@ def shortcut_bar(width: int):
     return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.STATUS_BAR),)
 
 
-def control_line(row: ControlRow, group: str, index: int, width: int, router, hits):
+def control_line(row: ControlRow, group: str, index: int, width: int, router, hits, *, column=0, margin=0):
     focus = router.active_control(group, row.controls) if router.focus == group else None
     if group in MENU_GROUPS:
         style = Style.MENU_ACTIVE if router.focus in MENU_GROUPS else Style.MENU_INACTIVE
@@ -103,12 +130,12 @@ def control_line(row: ControlRow, group: str, index: int, width: int, router, hi
         focused = router.focus in PANE_GROUPS[group]
         style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
         disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
-    spans, controls = render_controls(row, width, focus, style, disabled)
+    spans, controls = render_controls(row, width - margin, focus, style, disabled)
     hits.extend(
-        HitRegion(Rect(index, control.start, control.stop - control.start, 1), group, control.action)
+        HitRegion(Rect(index, column + margin + control.start, control.stop - control.start, 1), group, control.action)
         for control in controls
     )
-    return spans
+    return (Span(" " * margin, style), *spans) if margin else spans
 
 
 def resize_notice(height: int, width: int) -> Screen:

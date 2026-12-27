@@ -1,11 +1,15 @@
 """Define the scratchpad's shared settings, display roles, and terminal palette."""
 
+import csv
+import re
 from dataclasses import dataclass
 from enum import Enum, auto
+from functools import lru_cache
+from pathlib import Path
 
 MIN_TERMINAL_WIDTH = 40
 MIN_TERMINAL_HEIGHT = 12
-SOURCE_WIDTH_PERCENT = 60
+SOURCE_WIDTH_PERCENT = 50
 MIN_OUTPUT_HEIGHT = 3
 MIN_LINE_NUMBER_DIGITS = 2
 TAB_WIDTH = 4
@@ -13,23 +17,16 @@ WHEEL_LINES = 3
 INPUT_POLL_MS = 35
 ESCAPE_DELAY_MS = 25
 PATH_GUTTER = " > "
+TEMPLATE_SOURCE_PATH = Path(__file__).with_name("template.cpp")
+INCLUDES_CSV_PATH = Path(__file__).with_name("includes.csv")
+INCLUDE_CATEGORIES = ("numerics", "strings", "STL", "IO")
+MAX_INCLUDE_DESCRIPTION = 32
 
 SHORTCUTS = (
     "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | "
-    "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Enter/Space Select | Enter Save path | "
+    "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
-SOURCE_TEMPLATE = (
-    '#include <cstdint>\n'
-    '#include <iostream>\n'
-    '\n'
-    'int main() {\n'
-    '    std::cout << "starting execution..." << \'\\n\';\n'
-    '\n'
-    '\tstd::cout << \'\\n\' << "execution complated" << \'\\n\';\n'
-    '}\n'
-)
-
 COMPILER_FAMILIES = ("gcc", "clang")
 PREFERRED_COMPILER_FAMILY = "clang"
 OPTIMIZATIONS = ("-O0", "-O1", "-O2", "-O3", "-Os")
@@ -46,6 +43,36 @@ MEBIBYTE = 1024 * 1024
 OUTPUT_LIMIT = OUTPUT_LIMIT_MIB * MEBIBYTE
 ASSEMBLY_LIMIT = ASSEMBLY_LIMIT_MIB * MEBIBYTE
 EXPORT_FILENAME_FORMAT = "cpp-scratch_%y%m%d-%H%M%S.md"
+
+
+def get_source_template() -> str:
+    return TEMPLATE_SOURCE_PATH.read_text(encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class IncludeReference:
+    category: str
+    name: str
+    description: str
+
+
+@lru_cache(maxsize=1)
+def get_include_references() -> tuple[IncludeReference, ...]:
+    entries = []
+    names = set()
+    with INCLUDES_CSV_PATH.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != ["category", "include", "description"]:
+            raise ValueError(f"{INCLUDES_CSV_PATH}: expected category,include,description")
+        for row in reader:
+            category, name, description = row["category"], row["include"], row["description"]
+            if (None in row or category not in INCLUDE_CATEGORIES or name is None
+                    or not re.fullmatch(r"[A-Za-z0-9_.+-]+(?:/[A-Za-z0-9_.+-]+)*", name)
+                    or name in names or not description or len(description) > MAX_INCLUDE_DESCRIPTION):
+                raise ValueError(f"{INCLUDES_CSV_PATH}:{reader.line_num}: invalid include reference")
+            names.add(name)
+            entries.append(IncludeReference(category, name, description))
+    return tuple(entries)
 
 
 class Style(Enum):
@@ -65,6 +92,7 @@ class Style(Enum):
     DIRECTIVE = auto()
     PARENTHESIS = auto()
     BRACE = auto()
+    ASM_COMMENT = auto()
 
 
 class Color(Enum):
@@ -105,7 +133,7 @@ APPEARANCES = {
     Style.HEADER_INACTIVE: Appearance(Color.DISABLED_TEXT, Color.PANE_INACTIVE, dim_fallback=True),
     Style.HEADER_DISABLED_ACTIVE: Appearance(Color.DISABLED_TEXT, Color.PANE_ACTIVE, dim_fallback=True),
     Style.GUTTER_ACTIVE: Appearance(Color.GUTTER_TEXT, Color.PANE_ACTIVE),
-    Style.GUTTER_INACTIVE: Appearance(Color.GUTTER_TEXT, Color.PANE_INACTIVE),
+    Style.GUTTER_INACTIVE: Appearance(Color.DISABLED_TEXT, Color.PANE_INACTIVE, dim_fallback=True),
     Style.STATUS_BAR: Appearance(Color.STATUS_TEXT, Color.PANE_ACTIVE, dim_fallback=True),
     Style.MENU_ACTIVE: Appearance(Color.WHITE, bold=True),
     Style.MENU_INACTIVE: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
@@ -114,6 +142,7 @@ APPEARANCES = {
     Style.DIRECTIVE: Appearance(Color.MAGENTA),
     Style.PARENTHESIS: Appearance(Color.CYAN, bold=True),
     Style.BRACE: Appearance(Color.YELLOW, bold=True),
+    Style.ASM_COMMENT: Appearance(Color.OVERFLOW_SOFT, dim_fallback=True),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
 }

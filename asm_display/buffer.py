@@ -1,12 +1,16 @@
 """Prepare read-only assembly lines and maintain their independent viewport."""
 
+from application.viewport import TextViewport
+from asm_display.highlight import highlight_assembly
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
-from viewport import TextViewport
 
 
 class AssemblyBuffer(TextViewport):
-    def header(self, width: int, running: bool, focused: bool = False):
+    def header(self, width: int, running: bool, focused: bool = False, margin: int = 0):
         style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
         indicator = "  Running..." if running and width >= 20 else ""
-        return fit_row((Span("Assembly" + indicator, style),), width, fill=style)
+        return fit_row((Span(" " * margin, style), Span("Assembly" + indicator, style)), width, fill=style)
+
+    def line_spans(self, line):
+        return highlight_assembly(line)

@@ -4,17 +4,18 @@ import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
 
-from app import Application
+from application.app import Application
 from code_editor.buffer import Position, SourceBuffer
 from code_editor.editing import Editor
 from compiler.models import CompilerDriver, CompilerInventory, RunResult
-from config.settings import SOURCE_TEMPLATE
-from layout import screen_layout
+from config.settings import get_source_template
+from application.layout import screen_layout
 from terminal_kernel.terminal_posix import PosixTerminal
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Click, Cursor, Key, Span, Style, TerminalFrame, Wheel
-from viewport import TextViewport
+from application.viewport import TextViewport
 
+SOURCE_TEMPLATE = get_source_template()
 
 class EditorTests(unittest.TestCase):
     def test_copy_cut_and_paste_whole_lines(self):
@@ -89,7 +90,7 @@ class LayoutTests(unittest.TestCase):
     def test_gutters_and_responsive_ratio(self):
         for columns in (40, 81, 95, 200):
             layout = screen_layout(24, columns, 1, 123)
-            self.assertEqual(layout.source.width, columns * 3 // 5)
+            self.assertEqual(layout.source.width, columns // 2)
             self.assertEqual(layout.assembly.column, layout.source.width)
             self.assertEqual(layout.assembly.column + layout.assembly.width, columns)
             self.assertEqual(layout.source_text.column, 4)
@@ -142,11 +143,11 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(rows[0][0], Span("Compiler: ", Style.MENU_INACTIVE))
         self.assertEqual(rows[1][0], Span("gcc options: ", Style.MENU_INACTIVE))
         header = rows[2]
-        self.assertEqual(header[0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertEqual(header[:2], (Span(" " * page.layout.source_gutter, Style.HEADER_ACTIVE), Span("Source ", Style.HEADER_ACTIVE)))
         self.assertNotIn("|", "".join(span.text for span in header))
         self.assertIn(Span("Assembly", Style.HEADER_INACTIVE), header)
-        self.assertEqual(rows[page.layout.output.row - 2][0], Span("Output", Style.HEADER_INACTIVE))
-        self.assertEqual(rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_INACTIVE))
+        self.assertIn(Span("Output", Style.HEADER_INACTIVE), rows[page.layout.output.row - 2])
+        self.assertIn(Span("Export md to dir ", Style.HEADER_INACTIVE), rows[page.layout.export_header])
         self.assertEqual(rows[-2][0], Span(" > ", Style.GUTTER_INACTIVE))
         self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Arrows Focus"))
         self.assertTrue(any(hit.action == "run" for hit in page.hits))
@@ -154,13 +155,13 @@ class ScreenTests(unittest.TestCase):
         app.router.focus = "source_controls"
         app.router.selected["source_controls"] = "clear"
         page = app.compose_screen()
-        self.assertEqual(page.frame.rows[2][0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertIn(Span("Source ", Style.HEADER_ACTIVE), page.frame.rows[2])
         self.assertIn(Span("<Clear>", Style.HEADER_ACTIVE), page.frame.rows[2])
 
         app.router.focus = "directory"
         page = app.compose_screen()
         self.assertEqual(page.frame.rows[-2][0], Span(" > ", Style.GUTTER_ACTIVE))
-        self.assertEqual(page.frame.rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_ACTIVE))
+        self.assertIn(Span("Export md to dir ", Style.HEADER_ACTIVE), page.frame.rows[page.layout.export_header])
         self.assertEqual(page.frame.cursor, Cursor(page.layout.export_field, 3))
 
     def test_tab_edits_source_and_modified_tab_changes_focus(self):
@@ -175,7 +176,7 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(app.router.focus, "assembly")
         page = app.compose_screen()
         self.assertIn(Span("Assembly", Style.HEADER_ACTIVE), page.frame.rows[2])
-        self.assertEqual(page.frame.rows[2][0], Span("Source ", Style.HEADER_INACTIVE))
+        self.assertIn(Span("Source ", Style.HEADER_INACTIVE), page.frame.rows[2])
 
     def test_gutter_follows_scroll_and_paste_starts_disabled(self):
         app, _ = self.make_application(120)

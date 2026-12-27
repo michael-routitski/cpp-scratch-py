@@ -1,0 +1,69 @@
+category,include,description
+numerics,cstdint,Fixed-width integer types
+numerics,cstddef,Size and offset types
+numerics,limits,Numeric type limits
+numerics,climits,Integer limits
+numerics,cfloat,Floating-point limits
+numerics,cmath,Math functions
+numerics,numeric,Accumulation and scans
+numerics,random,Random number generators
+numerics,complex,Complex number arithmetic
+numerics,ratio,Compile-time fractions
+numerics,cfenv,Floating-point environment
+numerics,bitset,Fixed-size bit sets
+numerics,chrono,Durations and clocks
+strings,string,Owning string type
+strings,string_view,Non-owning string view
+strings,charconv,Number and text conversion
+strings,cctype,Character classification
+strings,cwctype,Wide character classification
+strings,cstring,C string and byte functions
+strings,cwchar,Wide C string operations
+strings,cstdlib,C number and utility functions
+strings,sstream,Read and write string streams
+strings,regex,Regular expressions
+strings,locale,Locale-aware text
+STL,algorithm,Sorting and searching
+STL,array,Fixed-size sequence
+STL,vector,Resizable contiguous sequence
+STL,deque,Double-ended sequence
+STL,list,Doubly linked list
+STL,forward_list,Singly linked list
+STL,map,Ordered key-value container
+STL,set,Ordered set container
+STL,unordered_map,Hash table of key-value pairs
+STL,unordered_set,Hash table of keys
+STL,queue,Queue and priority queue
+STL,stack,Stack adapter
+STL,iterator,Iterator tools and traits
+STL,functional,Callable and function adapters
+STL,utility,Pairs and move helpers
+STL,tuple,Fixed-size heterogeneous record
+STL,optional,Optional value wrapper
+STL,variant,Type-safe tagged union
+STL,any,Type-erased value
+STL,memory,Smart pointers and allocators
+STL,memory_resource,Polymorphic memory resources
+STL,type_traits,Compile-time type inspection
+IO,iostream,Standard input and output
+IO,istream,Input stream types
+IO,ostream,Output stream types
+IO,fstream,File streams
+IO,iomanip,Stream formatting manipulators
+IO,filesystem,Paths and file operations
+IO,cstdio,C file input and output
+IO,system_error,Error codes and categories
+IO,fcntl.h,POSIX open and file flags
+IO,unistd.h,POSIX read write and close
+IO,sys/stat.h,POSIX file metadata
+IO,sys/socket.h,POSIX socket operations
+IO,netinet/in.h,IPv4 and IPv6 socket addresses
+IO,arpa/inet.h,Network address conversion
+IO,netdb.h,Hostname and service lookup
+IO,poll.h,POSIX descriptor polling
+IO,sys/select.h,POSIX select readiness
+IO,sys/mman.h,POSIX mmap and shared memory
+IO,sys/ipc.h,System V IPC keys
+IO,sys/shm.h,System V shared memory
+IO,sys/uio.h,POSIX vectored I/O
+IO,sys/un.h,Unix domain socket addresses

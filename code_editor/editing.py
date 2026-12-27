@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 
 from code_editor.buffer import Position, SourceBuffer
 from code_editor.history import Edit, EditHistory
-from config.settings import SOURCE_TEMPLATE, TAB_WIDTH
+from code_editor.includes import inspect_includes
+from config.settings import TAB_WIDTH, get_source_template
 from terminal_kernel.types import Key
 
 
@@ -17,13 +18,29 @@ class Editor:
 
     @classmethod
     def new_scratchpad(cls) -> "Editor":
-        return cls(SourceBuffer(lines=SOURCE_TEMPLATE.split("\n")))
+        return cls(SourceBuffer(lines=get_source_template().split("\n")))
 
     def reset(self) -> None:
-        self.replace_source(SOURCE_TEMPLATE)
+        self.replace_source(get_source_template())
 
     def clear(self) -> None:
         self.replace_source("")
+
+    def insert_include(self, name: str) -> None:
+        includes = inspect_includes(self.buffer.text)
+        if name in includes.headers:
+            return
+        row = includes.insertion_row
+        directive = f"#include <{name}>"
+        lines, caret = self.buffer.lines, self.buffer.caret
+        if row < len(lines):
+            position = Position(row)
+            if caret.row >= row:
+                caret = Position(caret.row + 1, caret.column)
+            self.replace(position, position, directive + "\n", caret=caret)
+        else:
+            position = Position(len(lines) - 1, len(lines[-1]))
+            self.replace(position, position, "\n" + directive, caret=caret)
 
     def copy_line(self) -> None:
         self.copied_line = self.buffer.lines[self.buffer.caret.row]
