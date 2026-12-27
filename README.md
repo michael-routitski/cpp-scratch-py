@@ -2,13 +2,18 @@
 
 A terminal scratchpad for compiling and running small C++ programs, inspecting their assembly, and saving experiments as Markdown.
 
-## Run
+## Install and run
 
 Use Linux, Python 3.10 or later with curses, and at least one C++ driver and its toolchain on `PATH`. The application uses the Python standard library.
 
 ```sh
-python3 main.py
+./install.sh
+scpp
 ```
+
+The installer copies the runtime to `~/.local/bin/scratch-cpp-py` and creates the `~/.local/bin/scpp` launcher. Add `~/.local/bin` to your shell's `PATH` if needed. Run `scpp` from any directory. Relative export paths resolve from the directory you launch it in.
+
+You can run from the checkout with `python3 main.py`. To remove the installed app directory and launcher, run `./uninstall.sh` from the checkout.
 
 The terminal needs at least 40 columns and 12 rows. The source and assembly panes resize in a 60/40 split after reserving the divider column.
 
