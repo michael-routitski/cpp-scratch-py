@@ -21,8 +21,13 @@ class ResultBuffer(TextViewport):
         command = f"  {self.command}" if self.command else ""
         return fit_row((Span(" " * margin, style), Span("Output", style), Span(command, style)), width, fill=style)
 
-    def status(self, width: int):
+    def status(self, width: int, margin: int = 0, focused: bool = False):
         if self.success is None:
-            return fit_row((), width)
-        text, style = ("Output", Style.SUCCESS) if self.success else ("Error", Style.ERROR)
-        return fit_row((Span(text, style),), width)
+            text, style = "", Style.NORMAL
+        else:
+            text, style = ("Output", Style.SUCCESS) if self.success else ("Error", Style.ERROR)
+        gutter_style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
+        return (
+            *fit_row((Span(" " * margin, gutter_style),), margin),
+            *fit_row((Span(text, style),), width - margin),
+        )

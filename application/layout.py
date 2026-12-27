@@ -34,6 +34,8 @@ class Layout:
     export_field: int
     source_gutter: int
     assembly_gutter: int
+    output_gutter: int
+    includes_gutter: int
 
     @property
     def source_text(self) -> Rect:
@@ -43,8 +45,23 @@ class Layout:
     def assembly_text(self) -> Rect:
         return self.assembly.inset_left(self.assembly_gutter)
 
+    @property
+    def output_text(self) -> Rect:
+        return self.output.inset_left(self.output_gutter)
 
-def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines: int = 0) -> Layout | None:
+    @property
+    def includes_text(self) -> Rect:
+        return self.includes.inset_left(self.includes_gutter)
+
+
+def screen_layout(
+    height: int,
+    width: int,
+    source_lines: int = 1,
+    assembly_lines: int = 0,
+    output_lines: int = 0,
+    includes_lines: int = 0,
+) -> Layout | None:
     if height < MIN_TERMINAL_HEIGHT or width < MIN_TERMINAL_WIDTH:
         return None
     # Two menu rows, two export rows, and the shortcut bar.
@@ -60,6 +77,7 @@ def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines
         Rect(4 + split_height, source_width, assembly_width, output_height - 2),
         height - 3, height - 2,
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
+        gutter_width(output_lines, source_width), gutter_width(includes_lines, assembly_width),
     )
 
 

@@ -5,7 +5,7 @@ from application.viewport import fade_overflow
 from code_editor.includes import inspect_includes
 from config.settings import INCLUDE_CATEGORIES, get_include_references
 from terminal_kernel.text import fit_row
-from terminal_kernel.types import Control, Span
+from terminal_kernel.types import Control, Row, Span, Style
 
 
 class IncludesView:
@@ -13,6 +13,7 @@ class IncludesView:
         self.references = get_include_references()
         self.category = None
         self.entries = ()
+        self.name_width = 0
         self.selected = self.top = 0
         self._revision = None
 
@@ -38,6 +39,7 @@ class IncludesView:
             entry for entry in self.references
             if entry.name not in present and (self.category is None or entry.category == self.category)
         )
+        self.name_width = max((len(entry.name) for entry in self.entries), default=0)
         if self._revision is not None:
             self.select_name(previous)
         self._revision = editor.revision
@@ -76,17 +78,22 @@ class IncludesView:
         if not self.entries:
             return (fit_row((Span("  No remaining headers"),), width),) + (fit_row((), width),) * (height - 1)
         rows = tuple(
-            fit_row((Span(self.label(index, focused)),), width)
+            fit_row(self.entry_spans(index, focused), width)
             for index in range(self.top, self.top + height)
         )
         return fade_overflow(rows, self.top, len(self.entries))
 
-    def label(self, index: int, focused: bool) -> str:
+    def entry_spans(self, index: int, focused: bool) -> Row:
         if index >= len(self.entries):
-            return ""
+            return ()
         entry = self.entries[index]
         marker = ">" if focused and index == self.selected else " "
-        return f"{marker} <{entry.name}>  {entry.description}"
+        name = f"<{entry.name}>"
+        padding = " " * (self.name_width - len(entry.name))
+        return (
+            Span(f"{marker} "), Span(name, Style.DIRECTIVE), Span(padding),
+            Span(f"  {entry.description}"),
+        )
 
     def visible_names(self, height: int):
         return (entry.name for entry in self.entries[self.top:self.top + height])

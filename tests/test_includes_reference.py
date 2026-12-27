@@ -111,6 +111,39 @@ class IncludePickerTests(unittest.TestCase):
         self.assertEqual(lower.index("Output"), layout.source_text.column)
         self.assertEqual(lower.index("Includes"), layout.assembly_text.column)
 
+    def test_lower_panes_have_numbered_gutters_and_aligned_colored_include_names(self):
+        self.app.output.replace(("first output", "second output"))
+        page = self.app.compose_screen()
+        layout = page.layout
+        output_row = page.frame.rows[layout.output.row]
+        include_row = page.frame.rows[layout.includes.row]
+        self.assertEqual(output_row[0], Span("  1 ", Style.GUTTER_INACTIVE))
+        self.assertEqual(include_row[layout.includes_gutter], Span("  ", Style.NORMAL))
+        self.assertEqual(layout.output_text.column, layout.output.column + layout.output_gutter)
+        self.assertEqual(layout.includes_text.column, layout.includes.column + layout.includes_gutter)
+
+        first = self.app.includes.entries[0]
+        second = self.app.includes.entries[1]
+        first_row = self.app.includes.entry_spans(0, False)
+        second_row = self.app.includes.entry_spans(1, False)
+        first_description = next(index for index, span in enumerate(first_row) if first.description in span.text)
+        second_description = next(index for index, span in enumerate(second_row) if second.description in span.text)
+        first_prefix = sum(len(span.text) for span in first_row[:first_description])
+        second_prefix = sum(len(span.text) for span in second_row[:second_description])
+        self.assertEqual(first_prefix, second_prefix)
+        self.assertEqual(first_row[1].style, Style.DIRECTIVE)
+        self.assertEqual(first_row[1].text, f"<{first.name}>")
+
+        self.app.router.focus = "output"
+        active = self.app.compose_screen()
+        self.assertEqual(active.frame.rows[active.layout.output.row][0].style, Style.GUTTER_ACTIVE)
+        self.app.router.focus = "includes"
+        active = self.app.compose_screen()
+        self.assertEqual(
+            [span.style for span in active.frame.rows[active.layout.includes.row]
+             if span.text == "  1 "][1], Style.GUTTER_ACTIVE,
+        )
+
 
 class AssemblyHighlightTests(unittest.TestCase):
     def test_att_tokens_and_comments_keep_the_original_text(self):

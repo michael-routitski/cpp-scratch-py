@@ -36,7 +36,10 @@ class FrameComposer:
         self.editor_view = EditorView()
 
     def compose(self, height, width, editor, assembly, output, includes, export, controls, router, running):
-        layout = screen_layout(height, width, len(editor.buffer.lines), len(assembly.lines))
+        layout = screen_layout(
+            height, width, len(editor.buffer.lines), len(assembly.lines),
+            len(output.lines), len(includes.entries),
+        )
         if layout is None:
             return resize_notice(height, width)
         rows = []
@@ -86,20 +89,29 @@ class FrameComposer:
 
     def lower_panes(self, rows, hits, layout, output, includes, controls, router):
         left, right = layout.output, layout.includes
-        output_title = output.header(left.width, focused=router.focus == "output", margin=layout.source_gutter)
-        focused = router.focus in PANE_GROUPS["includes_filters"]
-        style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+        output_focused = router.focus == "output"
+        includes_focused = router.focus in PANE_GROUPS["includes_filters"]
+        output_title = output.header(left.width, focused=output_focused, margin=layout.output_gutter)
+        style = Style.HEADER_ACTIVE if includes_focused else Style.HEADER_INACTIVE
         includes_title = fit_row(
-            (Span(" " * layout.assembly_gutter, style), Span("Includes", style)), right.width, fill=style,
+            (Span(" " * layout.includes_gutter, style), Span("Includes", style)), right.width, fill=style,
         )
         filters = control_line(
             controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
-            column=right.column,
+            column=right.column, margin=layout.includes_gutter,
         )
         rows.append((*output_title, *includes_title))
-        rows.append((*output.status(left.width), *filters))
-        results = output.rows(left.width, left.height)
-        references = includes.rows(right.width, right.height, router.focus == "includes")
+        rows.append((
+            *output.status(left.width, margin=layout.output_gutter, focused=output_focused), *filters,
+        ))
+        results = numbered_rows(
+            output.rows(layout.output_text.width, left.height), output.top, len(output.lines),
+            layout.output_gutter, output_focused,
+        )
+        references = numbered_rows(
+            includes.rows(layout.includes_text.width, right.height, includes_focused), includes.top,
+            len(includes.entries), layout.includes_gutter, includes_focused,
+        )
         rows.extend((*result, *reference) for result, reference in zip(results, references))
         hits.append(HitRegion(left, "output"))
         hits.extend(
