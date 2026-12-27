@@ -7,8 +7,7 @@ Inspired by **Compiler Explorer** (https://godbolt.org/)
 Created to satify the need to run similar tool in the local terminal with locally installed build toolchains.
 
 ## Screenshot
-
-<img width="1919" height="1036" alt="cpp-scratch-py-1" src="https://github.com/user-attachments/assets/59b342a7-8f1b-4592-877a-f4c1615cb7be" />
+<img width="1919" height="1040" alt="cpp-scratch-py-1" src="https://github.com/user-attachments/assets/6a432a42-7886-4de2-a2f6-01165ae43ddd" />
 
 
 ## Install and run
