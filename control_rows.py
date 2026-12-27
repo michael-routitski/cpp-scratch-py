@@ -12,6 +12,8 @@ class ControlRow:
     controls: tuple[Control, ...] = ()
     separator: str = " "
     fixed_text: str = ""
+    prefix_style: Style = Style.NORMAL
+    body_style: Style = Style.NORMAL
 
 
 @dataclass(frozen=True)
@@ -22,31 +24,42 @@ class ControlHit:
 
 
 def render_controls(row: ControlRow, width: int, focus: str | None) -> tuple[Row, tuple[ControlHit, ...]]:
-    spans = [Span(row.prefix)]
+    prefix_width = min(width, cell_width(row.prefix))
+    prefix = fit_row((Span(row.prefix, row.prefix_style),), prefix_width)
+    body_width = width - prefix_width
+    spans = []
     controls = []
-    column = cell_width(row.prefix)
+    column = 0
     for index, control in enumerate(row.controls):
         if index:
-            spans.append(Span(row.separator))
+            spans.append(Span(row.separator, row.body_style))
             column += cell_width(row.separator, column)
-        style = Style.NORMAL
-        if not control.enabled:
-            style = Style.DISABLED
-        elif control.action == focus:
-            style = Style.FOCUS
+        style = control_style(row.body_style, control.enabled, control.action == focus)
         spans.append(Span(control.label, style))
         end = column + cell_width(control.label, column)
         if control.enabled:
             controls.append(ControlHit(column, end, control.action))
         column = end
     if row.fixed_text:
-        spans.append(Span(row.fixed_text))
-    offset = focus_offset(controls, focus, width)
+        spans.append(Span(row.fixed_text, row.body_style))
+    offset = focus_offset(controls, focus, body_width)
     visible = tuple(
-        ControlHit(max(0, hit.start - offset), min(width, hit.stop - offset), hit.action)
-        for hit in controls if hit.stop > offset and hit.start < offset + width
+        ControlHit(
+            prefix_width + max(0, hit.start - offset),
+            prefix_width + min(body_width, hit.stop - offset),
+            hit.action,
+        )
+        for hit in controls if body_width > 0 and hit.stop > offset and hit.start < offset + body_width
     )
-    return fit_row(tuple(spans), width, offset), visible
+    return (*prefix, *fit_row(tuple(spans), body_width, offset, fill=row.body_style)), visible
+
+
+def control_style(body: Style, enabled: bool, focused: bool) -> Style:
+    if not enabled:
+        return Style.HEADER_DISABLED if body == Style.HEADER else Style.DISABLED
+    if focused:
+        return Style.HEADER_FOCUS if body == Style.HEADER else Style.FOCUS
+    return body
 
 
 def focus_offset(controls: list[ControlHit], focus: str | None, width: int) -> int:

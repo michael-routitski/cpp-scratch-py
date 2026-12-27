@@ -3,7 +3,7 @@
 import curses
 from contextlib import contextmanager
 
-from terminal_kernel.text import cell_width, display_glyphs, fit_row
+from terminal_kernel.text import fit_row
 from terminal_kernel.types import Click, Key, Style
 
 SPECIAL_KEYS = {
@@ -43,7 +43,11 @@ def open_terminal():
 def initialize_styles() -> dict[Style, int]:
     styles = {
         Style.NORMAL: curses.A_NORMAL, Style.FOCUS: curses.A_REVERSE,
-        Style.DISABLED: curses.A_DIM, Style.COMMAND: curses.A_NORMAL,
+        Style.DISABLED: curses.A_DIM, Style.LABEL: curses.A_BOLD,
+        Style.HEADER: curses.A_NORMAL, Style.HEADER_TITLE: curses.A_BOLD,
+        Style.HEADER_TITLE_FOCUS: curses.A_BOLD | curses.A_UNDERLINE,
+        Style.HEADER_FOCUS: curses.A_UNDERLINE,
+        Style.HEADER_DISABLED: curses.A_DIM,
         Style.DIRECTIVE: curses.A_NORMAL, Style.PARENTHESIS: curses.A_BOLD,
         Style.BRACE: curses.A_BOLD, Style.SUCCESS: curses.A_BOLD, Style.ERROR: curses.A_BOLD,
     }
@@ -56,21 +60,25 @@ def initialize_styles() -> dict[Style, int]:
         background = -1
     except curses.error:
         pass
-    gray = 236 if curses.COLORS >= 256 else curses.COLOR_BLACK
+    white = 231 if curses.COLORS >= 256 else 15 if curses.COLORS >= 16 else curses.COLOR_WHITE
+    gray = 236 if curses.COLORS >= 256 else 8 if curses.COLORS >= 16 else curses.COLOR_BLACK
     palette = (
-        (Style.COMMAND, curses.COLOR_WHITE, gray),
-        (Style.DIRECTIVE, curses.COLOR_MAGENTA, background),
-        (Style.PARENTHESIS, curses.COLOR_CYAN, background),
-        (Style.BRACE, curses.COLOR_YELLOW, background),
-        (Style.SUCCESS, curses.COLOR_GREEN, background),
-        (Style.ERROR, curses.COLOR_RED, background),
+        ((Style.HEADER, Style.HEADER_TITLE, Style.HEADER_TITLE_FOCUS,
+          Style.HEADER_FOCUS, Style.HEADER_DISABLED), white, gray),
+        ((Style.LABEL,), white, background),
+        ((Style.DIRECTIVE,), curses.COLOR_MAGENTA, background),
+        ((Style.PARENTHESIS,), curses.COLOR_CYAN, background),
+        ((Style.BRACE,), curses.COLOR_YELLOW, background),
+        ((Style.SUCCESS,), curses.COLOR_GREEN, background),
+        ((Style.ERROR,), curses.COLOR_RED, background),
     )
-    for index, (style, foreground, bg) in enumerate(palette, 1):
+    for index, (roles, foreground, bg) in enumerate(palette, 1):
         try:
             curses.init_pair(index, foreground, bg)
         except curses.error:
             continue
-        styles[style] |= curses.color_pair(index)
+        for style in roles:
+            styles[style] |= curses.color_pair(index)
     return styles
 
 
@@ -119,9 +127,8 @@ class PosixTerminal:
     def stage_row(self, index, row, width: int) -> None:
         column = 0
         for span in fit_row(row, width):
-            text = supported_text(span.text, self.window.encoding)
-            self.window.addstr(index, column, text, self.styles[span.style])
-            column += cell_width(span.text)
+            self.window.addstr(index, column, span.text, self.styles[span.style])
+            column += len(span.text)
 
     def stage_cursor(self, cursor) -> None:
         visible = cursor is not None
@@ -134,23 +141,6 @@ class PosixTerminal:
             self._cursor_visible = visible
         if cursor is not None:
             self.window.move(cursor.row, cursor.column)
-
-
-def supported_text(text: str, encoding: str) -> str:
-    try:
-        text.encode(encoding)
-    except UnicodeEncodeError:
-        return "".join(supported_glyph(glyph, width, encoding) for glyph, width in display_glyphs(text))
-    return text
-
-
-def supported_glyph(glyph: str, width: int, encoding: str) -> str:
-    try:
-        glyph.encode(encoding)
-    except UnicodeEncodeError:
-        fallback = {"│": "|", "…": " "}.get(glyph, "?")
-        return fallback.ljust(width)
-    return glyph
 
 
 def read_click() -> Click | None:

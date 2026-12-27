@@ -1,6 +1,6 @@
 """Represent the fixed command and status rows and scrollable run output."""
 
-from terminal_kernel.text import clip_header, fit_row
+from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
 from viewport import TextViewport
 
@@ -16,8 +16,10 @@ class ResultBuffer(TextViewport):
         self.success = result.success
         self.replace(result.output)
 
-    def header(self, width: int):
-        return clip_header(self.command, width, Style.COMMAND)
+    def header(self, width: int, focused: bool = False):
+        title = Style.HEADER_TITLE_FOCUS if focused else Style.HEADER_TITLE
+        command = f"  {self.command}" if self.command else ""
+        return fit_row((Span("Output", title), Span(command, Style.HEADER)), width, fill=Style.HEADER)
 
     def status(self, width: int):
         if self.success is None:

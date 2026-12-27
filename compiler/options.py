@@ -17,7 +17,8 @@ class CompilerSelection:
 
     def load(self, inventory: CompilerInventory, preferred: Path | None = None) -> None:
         self.inventory = inventory
-        fallback = next(iter(inventory.drivers), None)
+        first_driver = next(iter(inventory.drivers), None)
+        fallback = next((driver for driver in inventory.drivers if driver.family == "clang"), first_driver)
         self.selected = next((driver for driver in inventory.drivers if driver.path == preferred), fallback)
         self.revision += 1
 

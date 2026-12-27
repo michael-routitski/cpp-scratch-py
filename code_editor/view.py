@@ -1,4 +1,4 @@
-"""Prepare the source viewport, syntax styles, caret, and history controls."""
+"""Prepare the source viewport, syntax styles, caret, and editor controls."""
 
 from functools import lru_cache
 from itertools import groupby
@@ -8,8 +8,11 @@ from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Cursor, Span, Style
 
 
-def history_controls(editor) -> tuple[Control, ...]:
+def source_controls(editor, can_run: bool) -> tuple[Control, ...]:
     return (
+        Control("run", "[Run]", can_run),
+        Control("reset", "[Reset]"),
+        Control("clear", "[Clear]"),
         Control("undo", "[Undo]", bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", bool(editor.history.redo_stack)),
     )

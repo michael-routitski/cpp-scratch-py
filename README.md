@@ -17,7 +17,9 @@ You can run from the checkout with `python3 main.py`. To remove the installed ap
 
 The terminal needs at least 40 columns and 12 rows. The source and assembly panes resize in a 60/40 split after reserving the divider column.
 
-The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. GCC is selected first when available. The selected optimization level and debug setting are kept separately for GCC and Clang.
+The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options.
+
+The source buffer opens with a runnable C++ template. **Reset** restores the template, **Clear** empties the buffer, and **Run** builds and runs the current source. The bottom status bar lists the keyboard shortcuts.
 
 ## Controls
 

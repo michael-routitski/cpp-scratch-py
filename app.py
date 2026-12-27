@@ -6,7 +6,7 @@ from threading import Event
 
 from asm_display.buffer import AssemblyBuffer
 from code_editor.editing import Editor
-from code_editor.view import history_controls
+from code_editor.view import source_controls
 from compiler.discovery import discover_compilers
 from compiler.models import CompilerInventory, RunRequest, RunResult
 from compiler.options import CompilerSelection
@@ -19,7 +19,7 @@ from input_router import InputRouter
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
 from screen import FrameComposer
-from terminal_kernel.types import Key
+from terminal_kernel.types import Key, Style
 
 
 class Application:
@@ -28,7 +28,7 @@ class Application:
         self.files = files
         self.processes = processes
         self.cwd = files.current_directory()
-        self.editor = Editor()
+        self.editor = Editor.new_scratchpad()
         self.selection = CompilerSelection()
         self.options_view = OptionsView()
         self.assembly = AssemblyBuffer()
@@ -78,9 +78,14 @@ class Application:
 
     def control_rows(self):
         compiler, options = self.options_view.rows(self.selection)
+        can_run = self.inventory_job is None and self.run_job is None
+        source_title = Style.HEADER_TITLE_FOCUS if self.router.focus == "source" else Style.HEADER_TITLE
         return {
             "compiler": compiler, "options": options,
-            "history": ControlRow("Source ", history_controls(self.editor)),
+            "source_controls": ControlRow(
+                "Source ", source_controls(self.editor, can_run),
+                prefix_style=source_title, body_style=Style.HEADER,
+            ),
         }
 
     def compose_screen(self):
@@ -134,7 +139,7 @@ class Application:
         if name == "run":
             self.start_run(worker)
         elif name == "activate":
-            self.activate(action.value)
+            self.activate(action.value, worker)
         elif name == "source":
             self.editor.key(action.key, layout.source.height)
         elif name == "directory":
@@ -151,13 +156,19 @@ class Application:
         elif action.value == "directory":
             self.export.place_caret(action.column)
 
-    def activate(self, action: str) -> None:
+    def activate(self, action: str, worker) -> None:
         if action.startswith("driver:"):
             self.selection.select(action.removeprefix("driver:"))
         elif action.startswith("flag:"):
             self.selection.change_option(action.removeprefix("flag:"))
         elif action in ("undo", "redo"):
             self.editor.apply_history(action)
+        elif action == "reset":
+            self.editor.reset()
+        elif action == "clear":
+            self.editor.clear()
+        elif action == "run":
+            self.start_run(worker)
         elif action == "save":
             started = datetime.now()
             snapshot = ExportSnapshot(self.editor.buffer.text, self.result)

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from code_editor.buffer import Position, SourceBuffer
+from code_editor.buffer import SOURCE_TEMPLATE, Position, SourceBuffer
 from code_editor.history import Edit, EditHistory
 from terminal_kernel.types import Key
 
@@ -13,12 +13,31 @@ class Editor:
     history: EditHistory = field(default_factory=EditHistory)
     revision: int = 0
 
-    def replace(self, start: Position, end: Position, text: str) -> None:
+    @classmethod
+    def new_scratchpad(cls) -> "Editor":
+        return cls(SourceBuffer(lines=SOURCE_TEMPLATE.split("\n")))
+
+    def reset(self) -> None:
+        self.replace_source(SOURCE_TEMPLATE)
+
+    def clear(self) -> None:
+        self.replace_source("")
+
+    def replace_source(self, text: str) -> None:
+        end = Position(len(self.buffer.lines) - 1, len(self.buffer.lines[-1]))
+        self.replace(Position(), end, text, caret=Position())
+
+    def replace(
+        self, start: Position, end: Position, text: str, caret: Position | None = None,
+    ) -> None:
         removed = self.buffer.text_between(start, end)
         if removed == text:
+            if caret is not None:
+                self.buffer.caret = caret
             return
         before = self.buffer.caret
-        after = self.buffer.replace(start, end, text)
+        inserted_end = self.buffer.replace(start, end, text)
+        after = inserted_end if caret is None else caret
         self.buffer.caret = after
         self.history.record(Edit(start, removed, text, before, after))
         self.revision += 1

@@ -25,7 +25,7 @@ class CompilerInventory:
 @dataclass(frozen=True)
 class CompilerOptions:
     optimization: str = "-O0"
-    debug: bool = False
+    debug: bool = True
 
     def flags(self) -> tuple[str, ...]:
         return (self.optimization, "-g") if self.debug else (self.optimization,)

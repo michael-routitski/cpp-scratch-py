@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from terminal_kernel.types import Click, Key
 
-FOCUS_ORDER = ("compiler", "options", "history", "source", "assembly", "output", "save", "directory")
+FOCUS_ORDER = ("compiler", "options", "source_controls", "source", "assembly", "output", "save", "directory")
 
 
 @dataclass(frozen=True)

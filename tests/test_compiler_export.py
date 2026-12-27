@@ -49,12 +49,14 @@ class CompilerTests(unittest.TestCase):
         self.assertIsNone(parse_banner(Path("g++"), b"g++ (Distribution 8.7.6)").version)
         selection = CompilerSelection()
         selection.load(inventory)
+        self.assertEqual(selection.selected.path.name, "clang++")
+        self.assertEqual(selection.options.flags(), ("-O0", "-g"))
         selection.change_option("-g")
         selection.change_option("-O3")
-        selection.select("/test/bin/clang++")
-        self.assertEqual(selection.options.flags(), ("-O0",))
         selection.select("/test/bin/g++")
-        self.assertEqual(selection.options.flags(), ("-O3", "-g"))
+        self.assertEqual(selection.options.flags(), ("-O0", "-g"))
+        selection.select("/test/bin/clang++-18")
+        self.assertEqual(selection.options.flags(), ("-O3",))
 
     def test_gcc_run_records_command_and_retains_assembly_on_runtime_failure(self):
         files, processes, cancel = PosixFiles(), PosixProcesses(), Event()

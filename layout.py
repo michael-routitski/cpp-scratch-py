@@ -29,13 +29,14 @@ class Layout:
 def screen_layout(height: int, width: int) -> Layout | None:
     if height < 12 or width < 40:
         return None
-    available = height - 4
+    # Two menu rows, one top separator, two export rows, and two status rows.
+    available = height - 7
     output_height = max(3, available // 3)
     split_height = available - output_height
     source_width = (width - 1) * 3 // 5
     return Layout(
-        Rect(3, 0, source_width, split_height - 1),
-        Rect(3, source_width + 1, width - source_width - 1, split_height - 1),
-        Rect(4 + split_height, 0, width, output_height - 2),
-        height - 2, height - 1,
+        Rect(4, 0, source_width, split_height - 1),
+        Rect(4, source_width + 1, width - source_width - 1, split_height - 1),
+        Rect(5 + split_height, 0, width, output_height - 2),
+        height - 4, height - 3,
     )

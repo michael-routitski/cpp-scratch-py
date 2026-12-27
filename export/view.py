@@ -2,7 +2,7 @@
 
 from control_rows import ControlRow
 from terminal_kernel.text import cell_width, fit_row
-from terminal_kernel.types import Control, Span
+from terminal_kernel.types import Control, Span, Style
 
 SAVE = Control("save", "[Save]")
 EXPORT_HEADER = "Export md to dir "
@@ -34,13 +34,12 @@ class ExportView:
         self.directory = self.directory[:start] + text + self.directory[stop:]
         self.column = start + len(text)
 
-    def header(self, width: int) -> ControlRow:
-        if self.feedback:
-            label_width = len(EXPORT_HEADER) + len(SAVE.label) + 2
-            if label_width + cell_width(self.feedback) > width:
-                return ControlRow(self.feedback)
+    def header(self) -> ControlRow:
         feedback = f"  {self.feedback}" if self.feedback else ""
-        return ControlRow(EXPORT_HEADER, (SAVE,), fixed_text=feedback)
+        return ControlRow(
+            EXPORT_HEADER, (SAVE,), fixed_text=feedback,
+            prefix_style=Style.HEADER_TITLE, body_style=Style.HEADER,
+        )
 
     def field(self, width: int):
         caret = cell_width(self.directory[:self.column])

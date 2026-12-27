@@ -8,6 +8,12 @@ from layout import Layout, Rect, screen_layout
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
 
+SHORTCUTS = (
+    "F5 Run | F10/Ctrl+C Quit | Tab/Shift+Tab Focus | F2 Indent | "
+    "Ctrl+Z Undo | Ctrl+Y Redo | Enter/Space Select | Enter Save path | "
+    "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
+)
+
 
 @dataclass(frozen=True)
 class HitRegion:
@@ -35,33 +41,34 @@ class FrameComposer:
         hits = []
         for group, index in (("compiler", 0), ("options", 1)):
             rows.append(control_line(controls[group], group, index, width, router, hits))
+        rows.append(horizontal_separator(width))
         editor_cursor = self.split_panes(rows, hits, layout, editor, assembly, controls, router, running)
         cursor = None
         if router.focus == "source":
             cursor = Cursor(layout.source.row + editor_cursor.row, editor_cursor.column)
 
-        rows.append(output.header(width))
-        status = output.status(width)
-        rows.append(focus_padding(status) if router.focus == "output" else status)
+        rows.append(output.header(width, focused=router.focus == "output"))
+        rows.append(output.status(width))
         rows.extend(output.rows(width, layout.output.height))
         hits.append(HitRegion(layout.output, "output"))
-        rows.append(control_line(export.header(width), "save", layout.export_header, width, router, hits))
-        # Curses may treat drawing the last cell as a request to scroll.
-        directory, caret = export.field(width - 1)
-        rows.append((*directory, Span(" ")))
-        hits.append(HitRegion(Rect(layout.export_field, 0, width - 1, 1), "directory"))
+        rows.append(control_line(export.header(), "save", layout.export_header, width, router, hits))
+        directory, caret = export.field(width)
+        rows.append(directory)
+        hits.append(HitRegion(Rect(layout.export_field, 0, width, 1), "directory"))
         if router.focus == "directory":
             cursor = Cursor(layout.export_field, caret)
+        rows.extend((horizontal_separator(width), shortcut_bar(width)))
         return Screen(TerminalFrame(height, width, tuple(rows), cursor), layout, tuple(hits))
 
     def split_panes(self, rows, hits, layout, editor, assembly, controls, router, running):
         source, right = layout.source, layout.assembly
-        title = control_line(controls["history"], "history", 2, source.width, router, hits)
+        title = control_line(
+            controls["source_controls"], "source_controls", source.row - 1, source.width, router, hits,
+        )
         divider = Span("│")
-        assembly_title = assembly.header(right.width, running)
-        if router.focus == "assembly":
-            assembly_title = focus_padding(assembly_title)
-        rows.append((*title, divider, *assembly_title))
+        divider = Span("|")
+        assembly_title = assembly.header(right.width, running, focused=router.focus == "assembly")
+        rows.append((*title, Span("|", Style.HEADER), *assembly_title))
         code, cursor = self.editor_view.render(editor, source.width, source.height)
         machine_code = assembly.rows(right.width, right.height)
         rows.extend((*left, divider, *right) for left, right in zip(code, machine_code))
@@ -69,8 +76,12 @@ class FrameComposer:
         return cursor
 
 
-def focus_padding(row):
-    return (*row[:-1], Span(row[-1].text, Style.FOCUS))
+def horizontal_separator(width: int):
+    return (Span("-" * width),)
+
+
+def shortcut_bar(width: int):
+    return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.HEADER),)
 
 
 def control_line(row: ControlRow, group: str, index: int, width: int, router, hits):
@@ -80,12 +91,9 @@ def control_line(row: ControlRow, group: str, index: int, width: int, router, hi
         HitRegion(Rect(index, control.start, control.stop - control.start, 1), group, control.action)
         for control in controls
     )
-    if group == "history" and router.focus == "source":
-        # The source editor shows focus on its title and via the visible caret.
-        spans = (Span(spans[0].text, Style.FOCUS), *spans[1:])
     return spans
 
 
 def resize_notice(height: int, width: int) -> Screen:
-    rows = (fit_row((Span("Resize terminal to at least 40 × 12  (F10 quits)"),), width),)
+    rows = (fit_row((Span("Resize terminal to at least 40 x 12  (F10 quits)"),), width),)
     return Screen(TerminalFrame(height, width, rows[:height] + (fit_row((), width),) * max(0, height - 1)), None)

@@ -4,7 +4,7 @@ from collections import Counter
 
 from compiler.models import FAMILIES
 from control_rows import ControlRow
-from terminal_kernel.types import Control
+from terminal_kernel.types import Control, Style
 
 
 class OptionsView:
@@ -21,17 +21,25 @@ class OptionsView:
 
 def make_rows(selection) -> tuple[ControlRow, ControlRow]:
     if selection.inventory is None:
-        return ControlRow("compiler: detecting…"), ControlRow("compiler options: detecting…")
+        return compiler_menu("Compiler: ", "detecting..."), compiler_menu("Compiler options: ", "detecting...")
     drivers = selection.inventory.drivers
-    compiler_row = ControlRow("compiler: ", driver_controls(drivers, selection.selected), "   ")
+    compiler_row = ControlRow(
+        "Compiler: ", driver_controls(drivers, selection.selected), "   ", prefix_style=Style.LABEL,
+    )
     if selection.selected is None:
-        return compiler_row, ControlRow("compiler options: unavailable")
+        return compiler_row, compiler_menu("Compiler options: ", "unavailable")
     checked = selection.options.flags()
     controls = tuple(
         Control(f"flag:{flag}", checkbox(flag, flag in checked))
         for flag in selection.selected.supported_options
     )
-    return compiler_row, ControlRow(f"{selection.selected.family} options: ", controls, " | ")
+    return compiler_row, ControlRow(
+        f"{selection.selected.family} options: ", controls, " | ", prefix_style=Style.LABEL,
+    )
+
+
+def compiler_menu(label: str, text: str) -> ControlRow:
+    return ControlRow(label, fixed_text=text, prefix_style=Style.LABEL)
 
 
 def driver_controls(drivers, selected) -> tuple[Control, ...]:
