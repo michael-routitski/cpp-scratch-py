@@ -17,9 +17,9 @@ class ResultBuffer(TextViewport):
         self.replace(result.output)
 
     def header(self, width: int, focused: bool = False):
-        title = Style.HEADER_TITLE_FOCUS if focused else Style.HEADER_TITLE
+        style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
         command = f"  {self.command}" if self.command else ""
-        return fit_row((Span("Output", title), Span(command, Style.HEADER)), width, fill=Style.HEADER)
+        return fit_row((Span("Output", style), Span(command, style)), width, fill=style)
 
     def status(self, width: int):
         if self.success is None:

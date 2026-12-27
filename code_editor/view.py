@@ -13,6 +13,9 @@ def source_controls(editor, can_run: bool) -> tuple[Control, ...]:
         Control("run", "[Run]", can_run),
         Control("reset", "[Reset]"),
         Control("clear", "[Clear]"),
+        Control("copy", "[Copy]"),
+        Control("cut", "[Cut]"),
+        Control("paste", "[Paste]", editor.copied_line is not None),
         Control("undo", "[Undo]", bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", bool(editor.history.redo_stack)),
     )
@@ -63,6 +66,9 @@ class EditorView:
     def place_caret(self, editor, row: int, column: int) -> None:
         lines = editor.buffer.lines
         target_row = min(self.top + row, len(lines) - 1)
+        if column < 0:
+            editor.buffer.caret = Position(target_row)
+            return
         text = lines[target_row]
         target_column = self.left + column
         cells = 0

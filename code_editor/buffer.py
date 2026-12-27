@@ -50,6 +50,15 @@ class SourceBuffer:
         self.lines[start.row:stop.row + 1] = (prefix + text + suffix).split("\n")
         return start.after(text)
 
+    def whole_line_range(self, row: int) -> tuple[Position, Position, Position]:
+        """Return the edit bounds and resulting caret for deleting a logical line."""
+        if row + 1 < len(self.lines):
+            return Position(row), Position(row + 1), Position(row)
+        end = Position(row, len(self.lines[row]))
+        if row > 0:
+            return Position(row - 1, len(self.lines[row - 1])), end, Position(row - 1)
+        return Position(), end, Position()
+
     def previous(self, position: Position) -> Position:
         if position.column:
             return Position(position.row, position.column - 1)

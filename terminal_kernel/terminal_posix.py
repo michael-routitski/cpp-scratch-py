@@ -1,6 +1,7 @@
 """Translate POSIX terminal input and commit each complete frame through curses."""
 
 import curses
+from collections import deque
 from contextlib import contextmanager
 
 from terminal_kernel.text import fit_row
@@ -11,8 +12,16 @@ SPECIAL_KEYS = {
     curses.KEY_RIGHT: "right", curses.KEY_HOME: "home", curses.KEY_END: "end",
     curses.KEY_PPAGE: "page_up", curses.KEY_NPAGE: "page_down",
     curses.KEY_BACKSPACE: "backspace", curses.KEY_DC: "delete",
-    curses.KEY_RESIZE: "resize", curses.KEY_BTAB: "back_tab", curses.KEY_ENTER: "enter",
-    curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F10: "quit",
+    curses.KEY_RESIZE: "resize", curses.KEY_ENTER: "enter",
+    curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F6: "focus_next",
+    curses.KEY_F18: "focus_previous", curses.KEY_F10: "quit",
+}
+ESCAPE_SHORTCUTS = {
+    "\t": "focus_next", "[9;3u": "focus_next", "[27;3;9~": "focus_next",
+    "\x1b[Z": "focus_previous", "[9;4u": "focus_previous", "[27;4;9~": "focus_previous",
+    "\x18": "cut", "[120;7u": "cut", "[27;7;120~": "cut",
+    "\x03": "copy", "[99;7u": "copy", "[27;7;99~": "copy",
+    "\x16": "paste", "[118;7u": "paste", "[27;7;118~": "paste",
 }
 CONTROL_KEYS = {
     "\t": "tab", "\r": "enter", "\n": "enter", "\x08": "backspace",
@@ -42,12 +51,10 @@ def open_terminal():
 
 def initialize_styles() -> dict[Style, int]:
     styles = {
-        Style.NORMAL: curses.A_NORMAL, Style.FOCUS: curses.A_REVERSE,
-        Style.DISABLED: curses.A_DIM, Style.LABEL: curses.A_BOLD,
-        Style.HEADER: curses.A_NORMAL, Style.HEADER_TITLE: curses.A_BOLD,
-        Style.HEADER_TITLE_FOCUS: curses.A_BOLD | curses.A_UNDERLINE,
-        Style.HEADER_FOCUS: curses.A_UNDERLINE,
-        Style.HEADER_DISABLED: curses.A_DIM,
+        Style.NORMAL: curses.A_NORMAL,
+        Style.HEADER_INACTIVE: curses.A_DIM, Style.MENU_INACTIVE: curses.A_DIM,
+        Style.HEADER_ACTIVE: curses.A_BOLD, Style.MENU_ACTIVE: curses.A_BOLD,
+        Style.HEADER_DISABLED: curses.A_DIM, Style.MENU_DISABLED: curses.A_DIM,
         Style.DIRECTIVE: curses.A_NORMAL, Style.PARENTHESIS: curses.A_BOLD,
         Style.BRACE: curses.A_BOLD, Style.SUCCESS: curses.A_BOLD, Style.ERROR: curses.A_BOLD,
     }
@@ -62,23 +69,32 @@ def initialize_styles() -> dict[Style, int]:
         pass
     white = 231 if curses.COLORS >= 256 else 15 if curses.COLORS >= 16 else curses.COLOR_WHITE
     gray = 236 if curses.COLORS >= 256 else 8 if curses.COLORS >= 16 else curses.COLOR_BLACK
+    dim_white = 250 if curses.COLORS >= 256 else curses.COLOR_WHITE
+    disabled = 245 if curses.COLORS >= 256 else dim_white
+    for style in (Style.HEADER_INACTIVE, Style.MENU_INACTIVE):
+        styles[style] = curses.A_NORMAL
+    if curses.COLORS >= 256:
+        for style in (Style.HEADER_DISABLED, Style.MENU_DISABLED):
+            styles[style] = curses.A_NORMAL
     palette = (
-        ((Style.HEADER, Style.HEADER_TITLE, Style.HEADER_TITLE_FOCUS,
-          Style.HEADER_FOCUS, Style.HEADER_DISABLED), white, gray),
-        ((Style.LABEL,), white, background),
-        ((Style.DIRECTIVE,), curses.COLOR_MAGENTA, background),
-        ((Style.PARENTHESIS,), curses.COLOR_CYAN, background),
-        ((Style.BRACE,), curses.COLOR_YELLOW, background),
-        ((Style.SUCCESS,), curses.COLOR_GREEN, background),
-        ((Style.ERROR,), curses.COLOR_RED, background),
+        (Style.HEADER_ACTIVE, white, gray),
+        (Style.HEADER_INACTIVE, dim_white, gray),
+        (Style.HEADER_DISABLED, disabled, gray),
+        (Style.MENU_ACTIVE, white, background),
+        (Style.MENU_INACTIVE, dim_white, background),
+        (Style.MENU_DISABLED, disabled, background),
+        (Style.DIRECTIVE, curses.COLOR_MAGENTA, background),
+        (Style.PARENTHESIS, curses.COLOR_CYAN, background),
+        (Style.BRACE, curses.COLOR_YELLOW, background),
+        (Style.SUCCESS, curses.COLOR_GREEN, background),
+        (Style.ERROR, curses.COLOR_RED, background),
     )
-    for index, (roles, foreground, bg) in enumerate(palette, 1):
+    for index, (style, foreground, bg) in enumerate(palette, 1):
         try:
             curses.init_pair(index, foreground, bg)
         except curses.error:
             continue
-        for style in roles:
-            styles[style] |= curses.color_pair(index)
+        styles[style] |= curses.color_pair(index)
     return styles
 
 
@@ -88,14 +104,24 @@ class PosixTerminal:
         self.styles = styles
         self._previous = None
         self._cursor_visible = None
+        self._input = deque()
 
     def size(self) -> tuple[int, int]:
         return self.window.getmaxyx()
 
-    def poll(self) -> Key | Click | None:
+    def read_input(self) -> str | int | None:
+        if self._input:
+            return self._input.popleft()
         try:
-            value = self.window.get_wch()
+            return self.window.get_wch()
         except curses.error:
+            return None
+
+    def poll(self) -> Key | Click | None:
+        value = self.read_input()
+        if value == "\x1b":
+            return self.read_escape_shortcut()
+        if value is None:
             return None
         if value == curses.KEY_MOUSE:
             return read_click()
@@ -107,6 +133,25 @@ class PosixTerminal:
         if value in CONTROL_KEYS:
             return Key(CONTROL_KEYS[value])
         return Key("text", value) if value.isprintable() else None
+
+    def read_escape_shortcut(self) -> Key | None:
+        value = self.read_input()
+        if value == curses.KEY_BTAB:
+            return Key("focus_previous")
+        suffix = ""
+        consumed = []
+        while value is not None:
+            consumed.append(value)
+            if not isinstance(value, str):
+                break
+            suffix += value
+            if suffix in ESCAPE_SHORTCUTS:
+                return Key(ESCAPE_SHORTCUTS[suffix])
+            if not any(pattern.startswith(suffix) for pattern in ESCAPE_SHORTCUTS):
+                break
+            value = self.read_input()
+        self._input.extendleft(reversed(consumed))
+        return None
 
     def present(self, frame) -> None:
         if frame == self._previous or self.size() != (frame.height, frame.width):

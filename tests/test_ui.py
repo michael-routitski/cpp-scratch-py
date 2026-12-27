@@ -5,17 +5,53 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 
 from app import Application
-from code_editor.buffer import SOURCE_TEMPLATE, Position
+from code_editor.buffer import SOURCE_TEMPLATE, Position, SourceBuffer
 from code_editor.editing import Editor
 from compiler.models import CompilerDriver, CompilerInventory, RunResult
 from layout import screen_layout
 from terminal_kernel.terminal_posix import PosixTerminal
 from terminal_kernel.text import cell_width, fit_row
-from terminal_kernel.types import Cursor, Key, Span, Style, TerminalFrame
+from terminal_kernel.types import Click, Cursor, Key, Span, Style, TerminalFrame
 from viewport import TextViewport
 
 
 class EditorTests(unittest.TestCase):
+    def test_copy_cut_and_paste_whole_lines(self):
+        editor = Editor(SourceBuffer(["  first", "middle", "  \t ", "last"], Position(0, 4)))
+        editor.paste_line()
+        self.assertIsNone(editor.copied_line)
+        editor.copy_line()
+        self.assertEqual(editor.copied_line, "  first")
+        self.assertFalse(editor.history.undo_stack)
+
+        editor.buffer.caret = Position(1, 3)
+        editor.paste_line()
+        self.assertEqual(editor.buffer.lines, ["  first", "middle", "  first", "  \t ", "last"])
+        self.assertEqual(editor.buffer.caret, Position(2))
+        editor.apply_history("undo")
+        self.assertEqual(editor.buffer.caret, Position(1, 3))
+
+        editor.buffer.caret = Position(2, 2)
+        editor.paste_line()
+        self.assertEqual(editor.buffer.lines, ["  first", "middle", "  first", "last"])
+        editor.buffer.caret = Position(3, 3)
+        editor.cut_line()
+        self.assertEqual((editor.copied_line, editor.buffer.lines), ("last", ["  first", "middle", "  first"]))
+        editor.apply_history("undo")
+        self.assertEqual(editor.buffer.caret, Position(3, 3))
+
+    def test_cut_first_line_and_copy_an_empty_line(self):
+        editor = Editor(SourceBuffer(["", "last"]))
+        editor.cut_line()
+        self.assertEqual((editor.copied_line, editor.buffer.lines), ("", ["last"]))
+        editor.paste_line()
+        self.assertEqual(editor.buffer.lines, ["last", ""])
+        editor.replace_source("only one line")
+        editor.cut_line()
+        self.assertEqual((editor.copied_line, editor.buffer.text), ("only one line", ""))
+        editor.paste_line()
+        self.assertEqual(editor.buffer.text, "only one line")
+
     def test_new_source_reset_and_clear_are_undoable(self):
         editor = Editor.new_scratchpad()
         self.assertEqual(editor.buffer.text, SOURCE_TEMPLATE)
@@ -49,12 +85,14 @@ class EditorTests(unittest.TestCase):
 
 
 class LayoutTests(unittest.TestCase):
-    def test_divider_and_responsive_ratio(self):
+    def test_gutters_and_responsive_ratio(self):
         for columns in (40, 81, 95, 200):
-            layout = screen_layout(24, columns)
-            self.assertEqual(layout.source.width, (columns - 1) * 3 // 5)
-            self.assertEqual(layout.assembly.column, layout.source.width + 1)
+            layout = screen_layout(24, columns, 1, 123)
+            self.assertEqual(layout.source.width, columns * 3 // 5)
+            self.assertEqual(layout.assembly.column, layout.source.width)
             self.assertEqual(layout.assembly.column + layout.assembly.width, columns)
+            self.assertEqual(layout.source_text.column, 4)
+            self.assertEqual(layout.assembly_text.width, layout.assembly.width - 5)
         self.assertIsNone(screen_layout(11, 81))
 
     def test_non_ascii_is_rendered_and_clipped_as_ascii(self):
@@ -78,12 +116,16 @@ class LayoutTests(unittest.TestCase):
 
 
 class ScreenTests(unittest.TestCase):
-    def test_headers_rules_and_shortcuts_at_minimum_terminal_size(self):
+    def make_application(self, width=40):
         terminal = Mock()
-        terminal.size.return_value = (12, 40)
+        terminal.size.return_value = (12, width)
         app = Application(terminal, Mock(), Mock())
         gcc = CompilerDriver("gcc", "14.2", Path("/usr/bin/g++"))
         app.selection.load(CompilerInventory((gcc,)))
+        return app, gcc
+
+    def test_headers_rules_and_shortcuts_at_minimum_terminal_size(self):
+        app, gcc = self.make_application()
         self.assertEqual(app.selection.selected, gcc)
         app.publish_result(RunResult(SOURCE_TEMPLATE, "g++ -std=c++17 -O0 -g", True, "Run"))
 
@@ -92,26 +134,106 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(len(rows), 12)
         self.assertTrue(all(len("".join(span.text for span in row)) == 40 for row in rows))
         self.assertTrue(all(span.text.isascii() for row in rows for span in row))
-        self.assertEqual(rows[0][0], Span("Compiler: ", Style.LABEL))
-        self.assertEqual(rows[1][0], Span("gcc options: ", Style.LABEL))
+        self.assertEqual(rows[0][0], Span("Compiler: ", Style.MENU_INACTIVE))
+        self.assertEqual(rows[1][0], Span("gcc options: ", Style.MENU_INACTIVE))
         self.assertEqual(rows[2], (Span("-" * 40),))
-        self.assertEqual(rows[3][0], Span("Source ", Style.HEADER_TITLE_FOCUS))
-        self.assertIn(Span("|", Style.HEADER), rows[3])
-        self.assertIn(Span("Assembly", Style.HEADER_TITLE), rows[3])
-        self.assertEqual(rows[page.layout.output.row - 2][0], Span("Output", Style.HEADER_TITLE))
-        self.assertEqual(rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_TITLE))
+        self.assertEqual(rows[3][0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertNotIn("|", "".join(span.text for span in rows[3]))
+        self.assertIn(Span("Assembly", Style.HEADER_INACTIVE), rows[3])
+        self.assertEqual(rows[page.layout.output.row - 2][0], Span("Output", Style.HEADER_INACTIVE))
+        self.assertEqual(rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_INACTIVE))
         self.assertEqual(rows[-2], (Span("-" * 40),))
-        self.assertTrue(rows[-1][0].text.startswith("F5 Run | F10/Ctrl+C Quit"))
+        self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Tab/F6 Focus"))
         self.assertTrue(any(hit.action == "run" for hit in page.hits))
 
         app.router.focus = "source_controls"
         app.router.selected["source_controls"] = "clear"
         page = app.compose_screen()
-        self.assertEqual(page.frame.rows[3][0], Span("Source ", Style.HEADER_TITLE))
-        self.assertIn(Span("[Clear]", Style.HEADER_FOCUS), page.frame.rows[3])
+        self.assertEqual(page.frame.rows[3][0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertIn(Span("<Clear>", Style.HEADER_ACTIVE), page.frame.rows[3])
+
+    def test_tab_edits_source_and_modified_tab_changes_focus(self):
+        app, _ = self.make_application(120)
+        page = app.compose_screen()
+        groups = {name: row.controls for name, row in app.control_rows().items()}
+        action = app.router.route(Key("tab"), groups, page)
+        app.dispatch(action, page.layout, Mock())
+        self.assertTrue(app.editor.buffer.text.startswith("\t#include"))
+        self.assertEqual(app.router.focus, "source")
+        app.router.route(Key("focus_next"), groups, page)
+        self.assertEqual(app.router.focus, "assembly")
+        page = app.compose_screen()
+        self.assertIn(Span("Assembly", Style.HEADER_ACTIVE), page.frame.rows[3])
+        self.assertEqual(page.frame.rows[3][0], Span("Source ", Style.HEADER_INACTIVE))
+
+    def test_gutter_follows_scroll_and_paste_starts_disabled(self):
+        app, _ = self.make_application(120)
+        app.assembly.replace(tuple(f"assembly line {n}" for n in range(1, 101)))
+        app.assembly.top = 99
+        page = app.compose_screen()
+        line = page.frame.rows[page.layout.source.row]
+        self.assertEqual(line[0], Span("  1 ", Style.HEADER_INACTIVE))
+        self.assertIn(Span(" 100 ", Style.HEADER_INACTIVE), line)
+        self.assertIn(Span("[Paste]", Style.HEADER_DISABLED), page.frame.rows[3])
+        self.assertFalse(any(hit.action == "paste" for hit in page.hits))
+        app.editor.copy_line()
+        self.assertTrue(any(hit.action == "paste" for hit in app.compose_screen().hits))
+        click = Click(page.layout.source.row, 2)
+        action = app.router.route(click, {}, page)
+        app.dispatch(action, page.layout, Mock())
+        self.assertEqual(app.editor.buffer.caret, Position())
+
+    def test_clipboard_shortcuts_use_source_actions_only_when_source_is_focused(self):
+        app, _ = self.make_application(120)
+        app.editor.replace_source("first\nsecond")
+        page = app.compose_screen()
+        groups = {name: row.controls for name, row in app.control_rows().items()}
+        worker = Mock()
+
+        app.router.focus = "directory"
+        self.assertIsNone(app.router.route(Key("cut"), groups, page))
+        self.assertIsNone(app.editor.copied_line)
+
+        app.router.focus = "source"
+        app.dispatch(app.router.route(Key("paste"), groups, page), page.layout, worker)
+        app.dispatch(app.router.route(Key("copy"), groups, page), page.layout, worker)
+        self.assertEqual(app.editor.buffer.text, "first\nsecond")
+        self.assertEqual(app.editor.copied_line, "first")
+        app.dispatch(app.router.route(Key("cut"), groups, page), page.layout, worker)
+        self.assertEqual(app.editor.buffer.text, "second")
+
+        app.router.focus = "source_controls"
+        app.dispatch(app.router.route(Key("paste"), groups, page), page.layout, worker)
+        self.assertEqual(app.editor.buffer.text, "second\nfirst")
 
 
 class PresentationTests(unittest.TestCase):
+    def test_alt_tab_sequences_and_literal_tab(self):
+        window = Mock()
+        window.get_wch.side_effect = ["\t", "\x1b", "\t", *"\x1b[9;4u", "\x1b", "x"]
+        terminal = PosixTerminal(window, {})
+        self.assertEqual(terminal.poll(), Key("tab"))
+        self.assertEqual(terminal.poll(), Key("focus_next"))
+        self.assertEqual(terminal.poll(), Key("focus_previous"))
+        self.assertIsNone(terminal.poll())
+        self.assertEqual(terminal.poll(), Key("text", "x"))
+
+    def test_ctrl_alt_clipboard_in_legacy_and_extended_encodings(self):
+        window = Mock()
+        sequences = (
+            ("cut", "\x18", "[120;7u", "[27;7;120~"),
+            ("copy", "\x03", "[99;7u", "[27;7;99~"),
+            ("paste", "\x16", "[118;7u", "[27;7;118~"),
+        )
+        terminal = PosixTerminal(window, {})
+        for action, *suffixes in sequences:
+            for suffix in suffixes:
+                with self.subTest(action=action, suffix=suffix):
+                    window.get_wch.side_effect = list("\x1b" + suffix)
+                    self.assertEqual(terminal.poll(), Key(action))
+        window.get_wch.side_effect = ["\x03"]
+        self.assertEqual(terminal.poll(), Key("quit"))
+
     @patch("terminal_kernel.terminal_posix.curses.doupdate")
     @patch("terminal_kernel.terminal_posix.curses.curs_set")
     def test_typing_stages_only_the_changed_row_and_commits_once(self, cursor_visibility, commit):

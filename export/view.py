@@ -36,10 +36,7 @@ class ExportView:
 
     def header(self) -> ControlRow:
         feedback = f"  {self.feedback}" if self.feedback else ""
-        return ControlRow(
-            EXPORT_HEADER, (SAVE,), fixed_text=feedback,
-            prefix_style=Style.HEADER_TITLE, body_style=Style.HEADER,
-        )
+        return ControlRow(EXPORT_HEADER, (SAVE,), fixed_text=feedback)
 
     def field(self, width: int):
         caret = cell_width(self.directory[:self.column])

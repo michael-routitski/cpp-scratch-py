@@ -9,10 +9,17 @@ from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
 
 SHORTCUTS = (
-    "F5 Run | F10/Ctrl+C Quit | Tab/Shift+Tab Focus | F2 Indent | "
+    "F5 Run | Alt+Tab/F6 Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | "
+    "Tab Insert tab | F2 Indent | "
+    "Alt+Shift+Tab/Shift+F6 Previous focus | "
     "Ctrl+Z Undo | Ctrl+Y Redo | Enter/Space Select | Enter Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
+MENU_GROUPS = ("compiler", "options")
+PANE_GROUPS = {
+    "source_controls": ("source", "source_controls"),
+    "save": ("save", "directory"),
+}
 
 
 @dataclass(frozen=True)
@@ -34,7 +41,7 @@ class FrameComposer:
         self.editor_view = EditorView()
 
     def compose(self, height, width, editor, assembly, output, export, controls, router, running):
-        layout = screen_layout(height, width)
+        layout = screen_layout(height, width, len(editor.buffer.lines), len(assembly.lines))
         if layout is None:
             return resize_notice(height, width)
         rows = []
@@ -45,7 +52,7 @@ class FrameComposer:
         editor_cursor = self.split_panes(rows, hits, layout, editor, assembly, controls, router, running)
         cursor = None
         if router.focus == "source":
-            cursor = Cursor(layout.source.row + editor_cursor.row, editor_cursor.column)
+            cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
 
         rows.append(output.header(width, focused=router.focus == "output"))
         rows.append(output.status(width))
@@ -65,15 +72,22 @@ class FrameComposer:
         title = control_line(
             controls["source_controls"], "source_controls", source.row - 1, source.width, router, hits,
         )
-        divider = Span("│")
-        divider = Span("|")
         assembly_title = assembly.header(right.width, running, focused=router.focus == "assembly")
-        rows.append((*title, Span("|", Style.HEADER), *assembly_title))
-        code, cursor = self.editor_view.render(editor, source.width, source.height)
-        machine_code = assembly.rows(right.width, right.height)
-        rows.extend((*left, divider, *right) for left, right in zip(code, machine_code))
+        rows.append((*title, *assembly_title))
+        code, cursor = self.editor_view.render(editor, layout.source_text.width, source.height)
+        machine_code = assembly.rows(layout.assembly_text.width, right.height)
+        code = numbered_rows(code, self.editor_view.top, len(editor.buffer.lines), layout.source_gutter)
+        machine_code = numbered_rows(machine_code, assembly.top, len(assembly.lines), layout.assembly_gutter)
+        rows.extend((*source_line, *assembly_line) for source_line, assembly_line in zip(code, machine_code))
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
+
+
+def numbered_rows(rows, top: int, count: int, width: int):
+    for number, row in enumerate(rows, top + 1):
+        label = f" {number:>{width - 2}} " if number <= count else ""
+        gutter = fit_row((Span(label, Style.HEADER_INACTIVE),), width, fill=Style.HEADER_INACTIVE)
+        yield (*gutter, *row)
 
 
 def horizontal_separator(width: int):
@@ -81,12 +95,18 @@ def horizontal_separator(width: int):
 
 
 def shortcut_bar(width: int):
-    return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.HEADER),)
+    return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.HEADER_INACTIVE),)
 
 
 def control_line(row: ControlRow, group: str, index: int, width: int, router, hits):
     focus = router.active_control(group, row.controls) if router.focus == group else None
-    spans, controls = render_controls(row, width, focus)
+    if group in MENU_GROUPS:
+        style = Style.MENU_ACTIVE if router.focus in MENU_GROUPS else Style.MENU_INACTIVE
+        disabled = Style.MENU_DISABLED
+    else:
+        style = Style.HEADER_ACTIVE if router.focus in PANE_GROUPS[group] else Style.HEADER_INACTIVE
+        disabled = Style.HEADER_DISABLED
+    spans, controls = render_controls(row, width, focus, style, disabled)
     hits.extend(
         HitRegion(Rect(index, control.start, control.stop - control.start, 1), group, control.action)
         for control in controls

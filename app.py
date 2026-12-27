@@ -19,7 +19,7 @@ from input_router import InputRouter
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
 from screen import FrameComposer
-from terminal_kernel.types import Key, Style
+from terminal_kernel.types import Key
 
 
 class Application:
@@ -79,13 +79,9 @@ class Application:
     def control_rows(self):
         compiler, options = self.options_view.rows(self.selection)
         can_run = self.inventory_job is None and self.run_job is None
-        source_title = Style.HEADER_TITLE_FOCUS if self.router.focus == "source" else Style.HEADER_TITLE
         return {
             "compiler": compiler, "options": options,
-            "source_controls": ControlRow(
-                "Source ", source_controls(self.editor, can_run),
-                prefix_style=source_title, body_style=Style.HEADER,
-            ),
+            "source_controls": ControlRow("Source ", source_controls(self.editor, can_run)),
         }
 
     def compose_screen(self):
@@ -145,14 +141,14 @@ class Application:
         elif name == "directory":
             self.export.key(action.key)
         elif name == "place_caret":
-            self.place_caret(action)
+            self.place_caret(action, layout)
         elif name in ("assembly", "output"):
-            pane, rect = (self.assembly, layout.assembly) if name == "assembly" else (self.output, layout.output)
+            pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
             pane.scroll(action.key.name, rect.width, rect.height)
 
-    def place_caret(self, action) -> None:
+    def place_caret(self, action, layout) -> None:
         if action.value == "source":
-            self.composer.editor_view.place_caret(self.editor, action.row, action.column)
+            self.composer.editor_view.place_caret(self.editor, action.row, action.column - layout.source_gutter)
         elif action.value == "directory":
             self.export.place_caret(action.column)
 
@@ -167,6 +163,12 @@ class Application:
             self.editor.reset()
         elif action == "clear":
             self.editor.clear()
+        elif action == "copy":
+            self.editor.copy_line()
+        elif action == "cut":
+            self.editor.cut_line()
+        elif action == "paste":
+            self.editor.paste_line()
         elif action == "run":
             self.start_run(worker)
         elif action == "save":

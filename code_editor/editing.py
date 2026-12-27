@@ -12,6 +12,7 @@ class Editor:
     buffer: SourceBuffer = field(default_factory=SourceBuffer)
     history: EditHistory = field(default_factory=EditHistory)
     revision: int = 0
+    copied_line: str | None = None
 
     @classmethod
     def new_scratchpad(cls) -> "Editor":
@@ -22,6 +23,26 @@ class Editor:
 
     def clear(self) -> None:
         self.replace_source("")
+
+    def copy_line(self) -> None:
+        self.copied_line = self.buffer.lines[self.buffer.caret.row]
+
+    def cut_line(self) -> None:
+        self.copy_line()
+        row = self.buffer.caret.row
+        start, end, caret = self.buffer.whole_line_range(row)
+        self.replace(start, end, "", caret=caret)
+
+    def paste_line(self) -> None:
+        if self.copied_line is None:
+            return
+        row = self.buffer.caret.row
+        current = self.buffer.lines[row]
+        end = Position(row, len(current))
+        if current.strip():
+            self.replace(end, end, "\n" + self.copied_line, caret=Position(row + 1))
+        else:
+            self.replace(Position(row), end, self.copied_line, caret=Position(row))
 
     def replace_source(self, text: str) -> None:
         end = Position(len(self.buffer.lines) - 1, len(self.buffer.lines[-1]))
@@ -48,8 +69,8 @@ class Editor:
             self.replace(self.buffer.previous(caret), caret, "")
         elif key.name == "delete":
             self.replace(caret, self.buffer.following(caret), "")
-        elif key.name in ("text", "enter", "indent"):
-            text = {"enter": "\n", "indent": "    "}.get(key.name, key.text)
+        elif key.name in ("text", "enter", "indent", "tab"):
+            text = {"enter": "\n", "indent": "    ", "tab": "\t"}.get(key.name, key.text)
             self.replace(caret, caret, text)
         elif key.name in ("undo", "redo"):
             self.apply_history(key.name)

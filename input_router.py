@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from terminal_kernel.types import Click, Key
 
 FOCUS_ORDER = ("compiler", "options", "source_controls", "source", "assembly", "output", "save", "directory")
+LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
 
 
 @dataclass(frozen=True)
@@ -38,9 +39,11 @@ class InputRouter:
             return self.click(event, screen)
         if event.name == "run":
             return Action("run")
-        if event.name in ("tab", "back_tab"):
-            self.cycle_focus(groups, -1 if event.name == "back_tab" else 1)
+        if event.name in ("focus_next", "focus_previous"):
+            self.cycle_focus(groups, -1 if event.name == "focus_previous" else 1)
             return None
+        if event.name in LINE_CLIPBOARD_ACTIONS:
+            return Action("activate", event.name) if self.focus in ("source", "source_controls") else None
         if self.focus in groups:
             return self.control_key(event, groups[self.focus])
         if self.focus == "directory" and event.name == "enter":

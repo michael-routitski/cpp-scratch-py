@@ -15,21 +15,26 @@ The installer copies the runtime to `~/.local/bin/scratch-cpp-py` and creates th
 
 You can run from the checkout with `python3 main.py`. To remove the installed app directory and launcher, run `./uninstall.sh` from the checkout.
 
-The terminal needs at least 40 columns and 12 rows. The source and assembly panes resize in a 60/40 split after reserving the divider column.
+The terminal needs at least 40 columns and 12 rows. The source and assembly panes resize in a 60/40 split and each has a line-number gutter.
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options.
 
 The source buffer opens with a runnable C++ template. **Reset** restores the template, **Clear** empties the buffer, and **Run** builds and runs the current source. The bottom status bar lists the keyboard shortcuts.
 
+**Copy** and **Cut** put the entire line at the source caret into the scratchpad's line clipboard. **Paste** fills a blank line or inserts the copied line below the caret's current line. Cut and Paste can be undone.
+
 ## Controls
 
 | Action | Key |
 | --- | --- |
-| Move between the editor, panes and controls | Tab / Shift+Tab |
+| Move between the editor, panes and controls | Alt+Tab / Alt+Shift+Tab |
+| Move focus when the desktop intercepts Alt+Tab | F6 / Shift+F6 |
 | Choose a control within a header | Left / Right |
 | Activate a focused control | Enter / Space |
-| Insert indentation in the editor | F2 |
+| Insert a literal tab in the editor | Tab |
+| Insert four spaces in the editor | F2 |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
+| Cut / copy / paste a source line | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
 | Build and run | F5 |
 | Scroll assembly or output | Arrows, Page Up / Page Down, Home / End |
 | Save from the export directory field | Enter |
