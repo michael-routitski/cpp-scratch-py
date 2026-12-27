@@ -3,18 +3,12 @@
 from dataclasses import dataclass
 
 from code_editor.view import EditorView
+from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, SHORTCUTS
 from control_rows import ControlRow, render_controls
 from layout import Layout, Rect, screen_layout
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
 
-SHORTCUTS = (
-    "F5 Run | Alt+Tab/F6 Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | "
-    "Tab Insert tab | F2 Indent | "
-    "Alt+Shift+Tab/Shift+F6 Previous focus | "
-    "Ctrl+Z Undo | Ctrl+Y Redo | Enter/Space Select | Enter Save path | "
-    "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
-)
 MENU_GROUPS = ("compiler", "options")
 PANE_GROUPS = {
     "source_controls": ("source", "source_controls"),
@@ -104,11 +98,11 @@ def control_line(row: ControlRow, group: str, index: int, width: int, router, hi
     focus = router.active_control(group, row.controls) if router.focus == group else None
     if group in MENU_GROUPS:
         style = Style.MENU_ACTIVE if router.focus in MENU_GROUPS else Style.MENU_INACTIVE
-        disabled = Style.MENU_DISABLED
+        disabled = Style.MENU_INACTIVE
     else:
         focused = router.focus in PANE_GROUPS[group]
         style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-        disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_DISABLED_INACTIVE
+        disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
     spans, controls = render_controls(row, width, focus, style, disabled)
     hits.extend(
         HitRegion(Rect(index, control.start, control.stop - control.start, 1), group, control.action)
@@ -118,5 +112,6 @@ def control_line(row: ControlRow, group: str, index: int, width: int, router, hi
 
 
 def resize_notice(height: int, width: int) -> Screen:
-    rows = (fit_row((Span("Resize terminal to at least 40 x 12  (F10 quits)"),), width),)
+    notice = f"Resize terminal to at least {MIN_TERMINAL_WIDTH} x {MIN_TERMINAL_HEIGHT}  (F10 quits)"
+    rows = (fit_row((Span(notice),), width),)
     return Screen(TerminalFrame(height, width, rows[:height] + (fit_row((), width),) * max(0, height - 1)), None)

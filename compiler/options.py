@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from compiler.models import CompilerDriver, CompilerInventory, CompilerOptions, FAMILIES, OPTIMIZATIONS
+from compiler.models import CompilerDriver, CompilerInventory, CompilerOptions
+from config.settings import COMPILER_FAMILIES, OPTIMIZATIONS, PREFERRED_COMPILER_FAMILY
 
 
 @dataclass
@@ -11,14 +12,16 @@ class CompilerSelection:
     inventory: CompilerInventory | None = None
     selected: CompilerDriver | None = None
     by_family: dict[str, CompilerOptions] = field(
-        default_factory=lambda: {family: CompilerOptions() for family in FAMILIES},
+        default_factory=lambda: {family: CompilerOptions() for family in COMPILER_FAMILIES},
     )
     revision: int = 0
 
     def load(self, inventory: CompilerInventory, preferred: Path | None = None) -> None:
         self.inventory = inventory
         first_driver = next(iter(inventory.drivers), None)
-        fallback = next((driver for driver in inventory.drivers if driver.family == "clang"), first_driver)
+        fallback = next(
+            (driver for driver in inventory.drivers if driver.family == PREFERRED_COMPILER_FAMILY), first_driver,
+        )
         self.selected = next((driver for driver in inventory.drivers if driver.path == preferred), fallback)
         self.revision += 1
 

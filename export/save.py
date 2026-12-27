@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from config.settings import EXPORT_FILENAME_FORMAT
 from export.markdown import ExportSnapshot, format_markdown
 
 
@@ -14,7 +15,7 @@ class SaveResult:
 
 
 def save_snapshot(snapshot: ExportSnapshot, directory: str, base: Path, started: datetime, files):
-    filename = f"cpp-scratch_{started:%y%m%d-%H%M%S}.md"
+    filename = started.strftime(EXPORT_FILENAME_FORMAT)
     try:
         path = files.resolve_directory(directory, base) / filename
         files.publish_text(path, format_markdown(snapshot))

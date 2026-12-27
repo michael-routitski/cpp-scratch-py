@@ -4,8 +4,9 @@ import curses
 from collections import deque
 from contextlib import contextmanager
 
+from config.settings import APPEARANCES, ESCAPE_DELAY_MS, INPUT_POLL_MS, Style
 from terminal_kernel.text import fit_row
-from terminal_kernel.types import Click, Key, Style, Wheel
+from terminal_kernel.types import Click, Key, Wheel
 
 SPECIAL_KEYS = {
     curses.KEY_UP: "up", curses.KEY_DOWN: "down", curses.KEY_LEFT: "left",
@@ -13,12 +14,16 @@ SPECIAL_KEYS = {
     curses.KEY_PPAGE: "page_up", curses.KEY_NPAGE: "page_down",
     curses.KEY_BACKSPACE: "backspace", curses.KEY_DC: "delete",
     curses.KEY_RESIZE: "resize", curses.KEY_ENTER: "enter",
-    curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F6: "focus_next",
-    curses.KEY_F18: "focus_previous", curses.KEY_F10: "quit",
+    curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F10: "quit",
+}
+ALT_ARROW_NAMES = {b"kUP3": "focus_up", b"kDN3": "focus_down", b"kLFT3": "focus_left", b"kRIT3": "focus_right"}
+ALT_ARROW_KEYS = {
+    curses.KEY_UP: "focus_up", curses.KEY_DOWN: "focus_down",
+    curses.KEY_LEFT: "focus_left", curses.KEY_RIGHT: "focus_right",
 }
 ESCAPE_SHORTCUTS = {
-    "\t": "focus_next", "[9;3u": "focus_next", "[27;3;9~": "focus_next",
-    "\x1b[Z": "focus_previous", "[9;4u": "focus_previous", "[27;4;9~": "focus_previous",
+    "[1;3A": "focus_up", "[1;3B": "focus_down", "[1;3C": "focus_right", "[1;3D": "focus_left",
+    "\t": None, "[9;3u": None, "[27;3;9~": None,
     "\x18": "cut", "[120;7u": "cut", "[27;7;120~": "cut",
     "\x03": "copy", "[99;7u": "copy", "[27;7;99~": "copy",
     "\x16": "paste", "[118;7u": "paste", "[27;7;118~": "paste",
@@ -39,9 +44,9 @@ def open_terminal():
         curses.noecho()
         curses.raw()
         window.keypad(True)
-        window.timeout(35)
+        window.timeout(INPUT_POLL_MS)
         if hasattr(curses, "set_escdelay"):
-            curses.set_escdelay(25)
+            curses.set_escdelay(ESCAPE_DELAY_MS)
         if hasattr(curses, "mousemask"):
             curses.mousemask(MOUSE_CLICK | WHEEL_UP | WHEEL_DOWN)
         yield PosixTerminal(window, initialize_styles())
@@ -53,60 +58,41 @@ def open_terminal():
 
 
 def initialize_styles() -> dict[Style, int]:
-    styles = {
-        Style.NORMAL: curses.A_NORMAL,
-        Style.HEADER_INACTIVE: curses.A_DIM, Style.MENU_INACTIVE: curses.A_DIM,
-        Style.HEADER_ACTIVE: curses.A_BOLD, Style.MENU_ACTIVE: curses.A_BOLD,
-        Style.HEADER_DISABLED_ACTIVE: curses.A_DIM, Style.HEADER_DISABLED_INACTIVE: curses.A_DIM,
-        Style.MENU_DISABLED: curses.A_DIM,
-        Style.GUTTER_ACTIVE: curses.A_NORMAL, Style.GUTTER_INACTIVE: curses.A_NORMAL,
-        Style.STATUS_BAR: curses.A_NORMAL,
-        Style.DIRECTIVE: curses.A_NORMAL, Style.PARENTHESIS: curses.A_BOLD,
-        Style.BRACE: curses.A_BOLD, Style.SUCCESS: curses.A_BOLD, Style.ERROR: curses.A_BOLD,
-    }
+    colors, default_colors = start_palette()
+    styles = {}
+    for index, (style, appearance) in enumerate(APPEARANCES.items(), 1):
+        attributes = curses.A_BOLD if appearance.bold else curses.A_NORMAL
+        foreground = appearance.foreground.index(colors)
+        background = appearance.background.index(colors)
+        pair = color_attributes(index, foreground, background, default_colors) if colors else None
+        if appearance.dim_fallback and (colors < 256 or pair is None):
+            attributes |= curses.A_DIM
+        styles[style] = attributes | (pair or 0)
+    return styles
+
+
+def start_palette() -> tuple[int, bool]:
     if not curses.has_colors():
-        return styles
+        return 0, False
     curses.start_color()
-    background = curses.COLOR_BLACK
     try:
         curses.use_default_colors()
-        background = -1
     except curses.error:
-        pass
-    white = 231 if curses.COLORS >= 256 else 15 if curses.COLORS >= 16 else curses.COLOR_WHITE
-    gray = 236 if curses.COLORS >= 256 else 8 if curses.COLORS >= 16 else curses.COLOR_BLACK
-    inactive_gray = 234 if curses.COLORS >= 256 else curses.COLOR_BLACK
-    dim_white = 250 if curses.COLORS >= 256 else curses.COLOR_WHITE
-    disabled = 245 if curses.COLORS >= 256 else dim_white
-    for style in (Style.HEADER_INACTIVE, Style.MENU_INACTIVE):
-        styles[style] = curses.A_NORMAL
-    if curses.COLORS >= 256:
-        for style in (Style.HEADER_DISABLED_ACTIVE, Style.HEADER_DISABLED_INACTIVE, Style.MENU_DISABLED):
-            styles[style] = curses.A_NORMAL
-    palette = (
-        (Style.HEADER_ACTIVE, white, gray),
-        (Style.HEADER_INACTIVE, dim_white, inactive_gray),
-        (Style.HEADER_DISABLED_ACTIVE, disabled, gray),
-        (Style.HEADER_DISABLED_INACTIVE, disabled, inactive_gray),
-        (Style.GUTTER_ACTIVE, dim_white, gray),
-        (Style.GUTTER_INACTIVE, dim_white, inactive_gray),
-        (Style.STATUS_BAR, dim_white, gray),
-        (Style.MENU_ACTIVE, white, background),
-        (Style.MENU_INACTIVE, dim_white, background),
-        (Style.MENU_DISABLED, disabled, background),
-        (Style.DIRECTIVE, curses.COLOR_MAGENTA, background),
-        (Style.PARENTHESIS, curses.COLOR_CYAN, background),
-        (Style.BRACE, curses.COLOR_YELLOW, background),
-        (Style.SUCCESS, curses.COLOR_GREEN, background),
-        (Style.ERROR, curses.COLOR_RED, background),
-    )
-    for index, (style, foreground, bg) in enumerate(palette, 1):
-        try:
-            curses.init_pair(index, foreground, bg)
-        except curses.error:
-            continue
-        styles[style] |= curses.color_pair(index)
-    return styles
+        return curses.COLORS, False
+    return curses.COLORS, True
+
+
+def color_attributes(index: int, foreground: int, background: int, default_colors: bool) -> int | None:
+    if foreground == background == -1:
+        return 0
+    if not default_colors:
+        foreground = curses.COLOR_WHITE if foreground == -1 else foreground
+        background = curses.COLOR_BLACK if background == -1 else background
+    try:
+        curses.init_pair(index, foreground, background)
+    except curses.error:
+        return None
+    return curses.color_pair(index)
 
 
 class PosixTerminal:
@@ -138,6 +124,8 @@ class PosixTerminal:
             return read_mouse()
         if isinstance(value, int):
             action = SPECIAL_KEYS.get(value)
+            if action is None:
+                action = ALT_ARROW_NAMES.get(curses.keyname(value))
             if action == "resize":
                 self._previous = None
             return Key(action) if action else None
@@ -147,8 +135,8 @@ class PosixTerminal:
 
     def read_escape_shortcut(self) -> Key | None:
         value = self.read_input()
-        if value == curses.KEY_BTAB:
-            return Key("focus_previous")
+        if isinstance(value, int) and value in ALT_ARROW_KEYS:
+            return Key(ALT_ARROW_KEYS[value])
         suffix = ""
         consumed = []
         while value is not None:
@@ -157,7 +145,8 @@ class PosixTerminal:
                 break
             suffix += value
             if suffix in ESCAPE_SHORTCUTS:
-                return Key(ESCAPE_SHORTCUTS[suffix])
+                action = ESCAPE_SHORTCUTS[suffix]
+                return Key(action) if action else None
             if not any(pattern.startswith(suffix) for pattern in ESCAPE_SHORTCUTS):
                 break
             value = self.read_input()

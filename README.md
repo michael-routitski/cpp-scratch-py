@@ -27,8 +27,7 @@ The source buffer opens with a runnable C++ template. **Reset** restores the tem
 
 | Action | Key |
 | --- | --- |
-| Move between the editor, panes and controls | Alt+Tab / Alt+Shift+Tab |
-| Move focus when the desktop intercepts Alt+Tab | F6 / Shift+F6 |
+| Move focus between panes | Alt+Arrow keys |
 | Choose a control within a header | Left / Right |
 | Activate a focused control | Enter / Space |
 | Insert a literal tab in the editor | Tab |
@@ -41,6 +40,10 @@ The source buffer opens with a runnable C++ template. **Reset** restores the tem
 | Quit | F10 or Ctrl+C |
 
 In terminals with mouse reporting, click controls or pane bodies and use the wheel to scroll Source, Assembly, or Output under the pointer.
+
+Alt+Left and Alt+Right move between Source and Assembly. Alt+Down moves from either pane to Output and then to the export path. Alt+Up from Output returns to the last source or assembly pane. Move up from the source editor to reach its toolbar and compiler controls.
+
+Dimmed text at the top or bottom of a pane indicates that more lines are available in that direction. The color palette, keyboard reference, and shared defaults are in `config/settings.py`.
 
 ## Build and export
 

@@ -6,6 +6,7 @@ from itertools import groupby
 from code_editor.buffer import Position
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Cursor, Span, Style
+from viewport import fade_overflow
 
 
 def source_controls(editor, can_run: bool) -> tuple[Control, ...]:
@@ -68,10 +69,11 @@ class EditorView:
             self.keep_caret_visible(lines, caret, column, width, height)
         key = editor.revision, self.top, self.left, width, height
         if key != self._key:
-            self._rows = tuple(
+            rows = tuple(
                 fit_row(highlight_line(lines[row]) if row < len(lines) else (), width, self.left)
                 for row in range(self.top, self.top + height)
             )
+            self._rows = fade_overflow(rows, self.top, len(lines))
             self._key = key
         row, column = caret.row - self.top, column - self.left
         cursor = Cursor(row, column) if 0 <= row < height and 0 <= column < width else None

@@ -3,12 +3,11 @@
 from pathlib import Path
 
 from compiler.models import RunRequest
-
-COMPILE_TIMEOUT = 15
+from config.settings import COMPILE_TIMEOUT, CPP_STANDARD
 
 
 def compiler_args(request: RunRequest) -> tuple[str, ...]:
-    return str(request.driver.path), "-std=c++17", *request.options.flags()
+    return str(request.driver.path), f"-std={CPP_STANDARD}", *request.options.flags()
 
 
 def build_command(request: RunRequest, directory: Path) -> tuple[str, ...]:

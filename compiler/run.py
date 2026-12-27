@@ -5,9 +5,7 @@ from dataclasses import dataclass, field
 from compiler.assembly import generate_assembly, read_assembly_lines
 from compiler.build import build_command, build_executable
 from compiler.models import RunRequest, RunResult, text_lines
-
-OUTPUT_LIMIT = 1024 * 1024
-PROGRAM_TIMEOUT = 5
+from config.settings import OUTPUT_LIMIT, OUTPUT_LIMIT_MIB, PROGRAM_TIMEOUT
 
 
 @dataclass
@@ -25,7 +23,7 @@ class RunOutput:
     def lines(self, diagnostic: str = "") -> tuple[str, ...]:
         chunks = list(self.chunks)
         if self.truncated:
-            chunks.append("[Output truncated at 1 MiB]\n")
+            chunks.append(f"[Output truncated at {OUTPUT_LIMIT_MIB} MiB]\n")
         if diagnostic:
             chunks.append(f"{diagnostic}\n")
         text = ""

@@ -2,17 +2,6 @@
 
 from dataclasses import dataclass, field
 
-SOURCE_TEMPLATE = (
-    '#include <cstdint>\n'
-    '#include <iostream>\n'
-    '\n'
-    'int main() {\n'
-    '    std::cout << "starting execution..." << \'\\n\';\n'
-    '\n'
-    '\tstd::cout << \'\\n\' << "execution complated" << \'\\n\';\n'
-    '}\n'
-)
-
 
 @dataclass(frozen=True, order=True)
 class Position:

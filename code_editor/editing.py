@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass, field
 
-from code_editor.buffer import SOURCE_TEMPLATE, Position, SourceBuffer
+from code_editor.buffer import Position, SourceBuffer
 from code_editor.history import Edit, EditHistory
+from config.settings import SOURCE_TEMPLATE, TAB_WIDTH
 from terminal_kernel.types import Key
 
 
@@ -70,7 +71,7 @@ class Editor:
         elif key.name == "delete":
             self.replace(caret, self.buffer.following(caret), "")
         elif key.name in ("text", "enter", "indent", "tab"):
-            text = {"enter": "\n", "indent": "    ", "tab": "\t"}.get(key.name, key.text)
+            text = {"enter": "\n", "indent": " " * TAB_WIDTH, "tab": "\t"}.get(key.name, key.text)
             self.replace(caret, caret, text)
         elif key.name in ("undo", "redo"):
             self.apply_history(key.name)

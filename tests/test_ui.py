@@ -5,9 +5,10 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 
 from app import Application
-from code_editor.buffer import SOURCE_TEMPLATE, Position, SourceBuffer
+from code_editor.buffer import Position, SourceBuffer
 from code_editor.editing import Editor
 from compiler.models import CompilerDriver, CompilerInventory, RunResult
+from config.settings import SOURCE_TEMPLATE
 from layout import screen_layout
 from terminal_kernel.terminal_posix import PosixTerminal
 from terminal_kernel.text import cell_width, fit_row
@@ -147,7 +148,7 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(rows[page.layout.output.row - 2][0], Span("Output", Style.HEADER_INACTIVE))
         self.assertEqual(rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_INACTIVE))
         self.assertEqual(rows[-2][0], Span(" > ", Style.GUTTER_INACTIVE))
-        self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Tab/F6 Focus"))
+        self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Arrows Focus"))
         self.assertTrue(any(hit.action == "run" for hit in page.hits))
 
         app.router.focus = "source_controls"
@@ -170,7 +171,7 @@ class ScreenTests(unittest.TestCase):
         app.dispatch(action, page.layout, Mock())
         self.assertTrue(app.editor.buffer.text.startswith("\t#include"))
         self.assertEqual(app.router.focus, "source")
-        app.router.route(Key("focus_next"), groups, page)
+        app.router.route(Key("focus_right"), groups, page)
         self.assertEqual(app.router.focus, "assembly")
         page = app.compose_screen()
         self.assertIn(Span("Assembly", Style.HEADER_ACTIVE), page.frame.rows[2])
@@ -236,13 +237,13 @@ class ScreenTests(unittest.TestCase):
 
 
 class PresentationTests(unittest.TestCase):
-    def test_alt_tab_sequences_and_literal_tab(self):
+    def test_alt_arrow_sequences_and_literal_tab(self):
         window = Mock()
-        window.get_wch.side_effect = ["\t", "\x1b", "\t", *"\x1b[9;4u", "\x1b", "x"]
+        window.get_wch.side_effect = ["\t", *"\x1b[1;3C", *"\x1b[1;3B", "\x1b", "x"]
         terminal = PosixTerminal(window, {})
         self.assertEqual(terminal.poll(), Key("tab"))
-        self.assertEqual(terminal.poll(), Key("focus_next"))
-        self.assertEqual(terminal.poll(), Key("focus_previous"))
+        self.assertEqual(terminal.poll(), Key("focus_right"))
+        self.assertEqual(terminal.poll(), Key("focus_down"))
         self.assertIsNone(terminal.poll())
         self.assertEqual(terminal.poll(), Key("text", "x"))
 

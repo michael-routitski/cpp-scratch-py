@@ -2,11 +2,20 @@
 
 from dataclasses import dataclass
 
+from config.settings import WHEEL_LINES
 from terminal_kernel.types import Click, Key, Wheel
 
-FOCUS_ORDER = ("compiler", "options", "source_controls", "source", "assembly", "output", "save", "directory")
+FOCUS_NEIGHBORS = {
+    "compiler": {"down": "options"},
+    "options": {"up": "compiler", "down": "source_controls"},
+    "source_controls": {"up": "options", "down": "source", "right": "assembly"},
+    "source": {"up": "source_controls", "down": "output", "right": "assembly"},
+    "assembly": {"up": "options", "down": "output", "left": "source"},
+    "output": {"down": "directory"},
+    "save": {"up": "output", "down": "directory"},
+    "directory": {"up": "output"},
+}
 LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
-WHEEL_LINES = 3
 
 
 @dataclass(frozen=True)
@@ -22,6 +31,7 @@ class Action:
 class InputRouter:
     def __init__(self):
         self.focus = "source"
+        self.last_split_pane = "source"
         self.selected = {}
 
     def active_control(self, group: str, controls):
@@ -45,8 +55,8 @@ class InputRouter:
             return None
         if event.name == "run":
             return Action("run")
-        if event.name in ("focus_next", "focus_previous"):
-            self.cycle_focus(groups, -1 if event.name == "focus_previous" else 1)
+        if event.name.startswith("focus_"):
+            self.move_focus(event.name.removeprefix("focus_"), groups)
             return None
         if event.name in LINE_CLIPBOARD_ACTIONS:
             return Action("activate", event.name) if self.focus in ("source", "source_controls") else None
@@ -56,13 +66,20 @@ class InputRouter:
             return Action("activate", "save")
         return Action(self.focus, key=event)
 
-    def cycle_focus(self, groups, direction: int) -> None:
-        start = FOCUS_ORDER.index(self.focus)
-        for step in range(1, len(FOCUS_ORDER) + 1):
-            group = FOCUS_ORDER[(start + step * direction) % len(FOCUS_ORDER)]
-            if group not in groups or self.active_control(group, groups[group]) is not None:
-                self.focus = group
-                return
+    def move_focus(self, direction: str, groups) -> None:
+        if self.focus == "output" and direction == "up":
+            self.set_focus(self.last_split_pane)
+            return
+        group = FOCUS_NEIGHBORS[self.focus].get(direction)
+        while group in groups and self.active_control(group, groups[group]) is None:
+            group = FOCUS_NEIGHBORS[group].get(direction)
+        if group is not None:
+            self.set_focus(group)
+
+    def set_focus(self, group: str) -> None:
+        self.focus = group
+        if group in ("source", "source_controls", "assembly"):
+            self.last_split_pane = "assembly" if group == "assembly" else "source"
 
     def control_key(self, key: Key, controls) -> Action | None:
         action = self.active_control(self.focus, controls)
@@ -80,7 +97,7 @@ class InputRouter:
     def click(self, click: Click, screen) -> Action | None:
         for hit in screen.hits:
             if hit.rect.contains(click.row, click.column):
-                self.focus = hit.group
+                self.set_focus(hit.group)
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
                     return Action("activate", hit.action)

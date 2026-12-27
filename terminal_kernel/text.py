@@ -1,5 +1,6 @@
 """Measure and clip the ASCII display of styled text without using curses."""
 
+from config.settings import TAB_WIDTH
 from terminal_kernel.types import Row, Span, Style
 
 
@@ -7,7 +8,7 @@ def display_cells(text: str, start: int = 0):
     """Yield ASCII representations without modifying source or result text."""
     column = start
     for char in text:
-        cells = " " * (4 - column % 4) if char == "\t" else ascii_character(char)
+        cells = " " * (TAB_WIDTH - column % TAB_WIDTH) if char == "\t" else ascii_character(char)
         yield cells
         column += len(cells)
 

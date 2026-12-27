@@ -1,7 +1,28 @@
 """Share independent, cached scrolling behavior between read-only text panes."""
 
 from terminal_kernel.text import cell_width, fit_row
-from terminal_kernel.types import Span
+from terminal_kernel.types import Row, Span, Style
+
+
+def fade_overflow(rows: tuple[Row, ...], top: int, count: int) -> tuple[Row, ...]:
+    """Apply two shades to the text nearest each edge that hides more lines."""
+    faded = list(rows)
+    height = len(rows)
+    if top + height < count:
+        fade_edge(faded, height - 1, height - 2)
+    if top > 0:
+        fade_edge(faded, 0, 1)
+    return tuple(faded)
+
+
+def fade_edge(rows: list[Row], edge: int, neighbor: int) -> None:
+    if 0 <= neighbor < len(rows):
+        rows[neighbor] = tuple(
+            span if span.style == Style.OVERFLOW_STRONG else Span(span.text, Style.OVERFLOW_SOFT)
+            for span in rows[neighbor]
+        )
+    if 0 <= edge < len(rows):
+        rows[edge] = tuple(Span(span.text, Style.OVERFLOW_STRONG) for span in rows[edge])
 
 
 class TextViewport:
@@ -42,9 +63,10 @@ class TextViewport:
         self.clamp(width, height)
         key = width, height, self.top, self.left
         if key != self._cache_key:
-            self._rows = tuple(
+            rows = tuple(
                 fit_row((Span(self.lines[index]),) if index < len(self.lines) else (), width, self.left)
                 for index in range(self.top, self.top + height)
             )
+            self._rows = fade_overflow(rows, self.top, len(self.lines))
             self._cache_key = key
         return self._rows

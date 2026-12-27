@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from compiler.models import FAMILIES
+from config.settings import COMPILER_FAMILIES
 from control_rows import ControlRow
 from terminal_kernel.types import Control
 
@@ -42,7 +42,7 @@ def driver_controls(drivers, selected) -> tuple[Control, ...]:
     versions = Counter((driver.family, driver.version) for driver in drivers)
     names = Counter((driver.family, driver.version, driver.path.name) for driver in drivers)
     controls = []
-    for family in FAMILIES:
+    for family in COMPILER_FAMILIES:
         entries = [driver for driver in drivers if driver.family == family]
         if not entries:
             controls.append(Control(f"missing:{family}", checkbox(f"{family} unavailable", False), False))

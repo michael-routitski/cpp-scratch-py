@@ -1,26 +1,8 @@
 """Define platform-neutral terminal events, controls, styles, and frames."""
 
 from dataclasses import dataclass
-from enum import Enum, auto
 
-
-class Style(Enum):
-    NORMAL = auto()
-    HEADER_INACTIVE = auto()
-    HEADER_ACTIVE = auto()
-    HEADER_DISABLED_ACTIVE = auto()
-    HEADER_DISABLED_INACTIVE = auto()
-    GUTTER_ACTIVE = auto()
-    GUTTER_INACTIVE = auto()
-    STATUS_BAR = auto()
-    MENU_INACTIVE = auto()
-    MENU_ACTIVE = auto()
-    MENU_DISABLED = auto()
-    SUCCESS = auto()
-    ERROR = auto()
-    DIRECTIVE = auto()
-    PARENTHESIS = auto()
-    BRACE = auto()
+from config.settings import Style
 
 
 @dataclass(frozen=True)

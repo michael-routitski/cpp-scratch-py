@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 from threading import Event
 
-from compiler.models import CompilerDriver, CompilerInventory, FAMILIES
+from compiler.models import CompilerDriver, CompilerInventory
+from config.settings import COMPILER_FAMILIES, PROBE_OUTPUT_LIMIT, PROBE_TIMEOUT
 
 DRIVER_NAME = re.compile(r"(?:g\+\+|clang\+\+)(?:-\d+(?:\.\d+)*)?")
 PREFERRED_NAMES = {"gcc": "g++", "clang": "clang++"}
@@ -22,7 +23,7 @@ def discover_compilers(files, processes, cwd: Path, cancel: Event) -> CompilerIn
         if cancel.is_set():
             break
         # Prefer the original C++ driver spelling when the same file has aliases.
-        result = processes.execute((str(path), "--version"), cwd, 2, 16384, cancel)
+        result = processes.execute((str(path), "--version"), cwd, PROBE_TIMEOUT, PROBE_OUTPUT_LIMIT, cancel)
         driver = parse_banner(path, result.output) if not result.error else None
         if driver is None:
             diagnostics.append(f"{path.name}: {result.error or 'unrecognized compiler banner'}")
@@ -49,7 +50,7 @@ def order_drivers(drivers) -> tuple[CompilerDriver, ...]:
     ordered = sorted(drivers, key=lambda driver: driver.path.name)
     ordered.sort(key=version_numbers, reverse=True)
     ordered.sort(key=lambda driver: (
-        FAMILIES.index(driver.family), driver.path.name != PREFERRED_NAMES[driver.family],
+        COMPILER_FAMILIES.index(driver.family), driver.path.name != PREFERRED_NAMES[driver.family],
     ))
     return tuple(ordered)
 

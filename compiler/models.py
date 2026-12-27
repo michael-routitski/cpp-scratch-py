@@ -3,9 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-
-OPTIMIZATIONS = ("-O0", "-O1", "-O2", "-O3", "-Os")
-FAMILIES = ("gcc", "clang")
+from config.settings import DEFAULT_DEBUG, DEFAULT_OPTIMIZATION, OPTIMIZATIONS
 
 
 @dataclass(frozen=True)
@@ -24,8 +22,8 @@ class CompilerInventory:
 
 @dataclass(frozen=True)
 class CompilerOptions:
-    optimization: str = "-O0"
-    debug: bool = True
+    optimization: str = DEFAULT_OPTIMIZATION
+    debug: bool = DEFAULT_DEBUG
 
     def flags(self) -> tuple[str, ...]:
         return (self.optimization, "-g") if self.debug else (self.optimization,)

@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass
 
+from config.settings import (
+    MIN_LINE_NUMBER_DIGITS, MIN_OUTPUT_HEIGHT, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH,
+    SOURCE_WIDTH_PERCENT,
+)
 
 @dataclass(frozen=True)
 class Rect:
@@ -40,13 +44,13 @@ class Layout:
 
 
 def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines: int = 0) -> Layout | None:
-    if height < 12 or width < 40:
+    if height < MIN_TERMINAL_HEIGHT or width < MIN_TERMINAL_WIDTH:
         return None
     # Two menu rows, two export rows, and the shortcut bar.
     available = height - 5
-    output_height = max(3, available // 3)
+    output_height = max(MIN_OUTPUT_HEIGHT, available // 3)
     split_height = available - output_height
-    source_width = width * 3 // 5
+    source_width = width * SOURCE_WIDTH_PERCENT // 100
     assembly_width = width - source_width
     return Layout(
         Rect(3, 0, source_width, split_height - 1),
@@ -58,4 +62,4 @@ def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines
 
 
 def gutter_width(line_count: int, pane_width: int) -> int:
-    return min(pane_width - 1, max(2, len(str(line_count))) + 2)
+    return min(pane_width - 1, max(MIN_LINE_NUMBER_DIGITS, len(str(line_count))) + 2)
