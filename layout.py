@@ -42,17 +42,17 @@ class Layout:
 def screen_layout(height: int, width: int, source_lines: int = 1, assembly_lines: int = 0) -> Layout | None:
     if height < 12 or width < 40:
         return None
-    # Two menu rows, one top separator, two export rows, and two status rows.
-    available = height - 7
+    # Two menu rows, two export rows, and the shortcut bar.
+    available = height - 5
     output_height = max(3, available // 3)
     split_height = available - output_height
     source_width = width * 3 // 5
     assembly_width = width - source_width
     return Layout(
-        Rect(4, 0, source_width, split_height - 1),
-        Rect(4, source_width, assembly_width, split_height - 1),
-        Rect(5 + split_height, 0, width, output_height - 2),
-        height - 4, height - 3,
+        Rect(3, 0, source_width, split_height - 1),
+        Rect(3, source_width, assembly_width, split_height - 1),
+        Rect(4 + split_height, 0, width, output_height - 2),
+        height - 3, height - 2,
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
     )
 

@@ -2,10 +2,11 @@
 
 from dataclasses import dataclass
 
-from terminal_kernel.types import Click, Key
+from terminal_kernel.types import Click, Key, Wheel
 
 FOCUS_ORDER = ("compiler", "options", "source_controls", "source", "assembly", "output", "save", "directory")
 LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
+WHEEL_LINES = 3
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,7 @@ class Action:
     key: Key | None = None
     row: int = 0
     column: int = 0
+    lines: int = 0
 
 
 class InputRouter:
@@ -37,6 +39,10 @@ class InputRouter:
             return None
         if isinstance(event, Click):
             return self.click(event, screen)
+        if isinstance(event, Wheel):
+            return self.wheel(event, layout)
+        if event.name == "resize":
+            return None
         if event.name == "run":
             return Action("run")
         if event.name in ("focus_next", "focus_previous"):
@@ -82,4 +88,10 @@ class InputRouter:
                     "place_caret", hit.group,
                     row=click.row - hit.rect.row, column=click.column - hit.rect.column,
                 )
+        return None
+
+    def wheel(self, event: Wheel, layout) -> Action | None:
+        for group in ("source", "assembly", "output"):
+            if getattr(layout, group).contains(event.row, event.column):
+                return Action("scroll_lines", group, lines=event.steps * WHEEL_LINES)
         return None

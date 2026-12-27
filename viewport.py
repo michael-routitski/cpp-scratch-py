@@ -12,9 +12,10 @@ class TextViewport:
         self._rows = ()
 
     def replace(self, lines: tuple[str, ...]) -> None:
-        self.lines = lines
+        # A final empty entry records the last line's terminating newline.
+        self.lines = lines[:-1] if lines and lines[-1] == "" else lines
         self.top = self.left = 0
-        self.longest = max(map(cell_width, lines), default=0)
+        self.longest = max(map(cell_width, self.lines), default=0)
         self._cache_key = None
 
     def clamp(self, width: int, height: int) -> None:
@@ -31,6 +32,10 @@ class TextViewport:
             horizontal = {"left": -1, "right": 1}
             self.top += vertical.get(key, 0)
             self.left += horizontal.get(key, 0)
+        self.clamp(width, height)
+
+    def scroll_lines(self, lines: int, width: int, height: int) -> None:
+        self.top += lines
         self.clamp(width, height)
 
     def rows(self, width: int, height: int):

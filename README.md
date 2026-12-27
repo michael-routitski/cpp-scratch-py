@@ -40,7 +40,7 @@ The source buffer opens with a runnable C++ template. **Reset** restores the tem
 | Save from the export directory field | Enter |
 | Quit | F10 or Ctrl+C |
 
-You can also click controls and pane bodies in terminals with mouse reporting.
+In terminals with mouse reporting, click controls or pane bodies and use the wheel to scroll Source, Assembly, or Output under the pointer.
 
 ## Build and export
 

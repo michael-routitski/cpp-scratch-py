@@ -11,7 +11,7 @@ from compiler.models import CompilerDriver, CompilerInventory, RunResult
 from layout import screen_layout
 from terminal_kernel.terminal_posix import PosixTerminal
 from terminal_kernel.text import cell_width, fit_row
-from terminal_kernel.types import Click, Cursor, Key, Span, Style, TerminalFrame
+from terminal_kernel.types import Click, Cursor, Key, Span, Style, TerminalFrame, Wheel
 from viewport import TextViewport
 
 
@@ -113,6 +113,10 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual((output.top, output.left), (2, 1))
         output.rows(20, 10)
         self.assertEqual((output.top, output.left), (0, 0))
+        output.replace(("first", "", "last", ""))
+        output.scroll_lines(3, 20, 1)
+        self.assertEqual(output.lines, ("first", "", "last"))
+        self.assertEqual(output.top, 2)
 
 
 class ScreenTests(unittest.TestCase):
@@ -124,7 +128,7 @@ class ScreenTests(unittest.TestCase):
         app.selection.load(CompilerInventory((gcc,)))
         return app, gcc
 
-    def test_headers_rules_and_shortcuts_at_minimum_terminal_size(self):
+    def test_headers_and_shortcuts_at_minimum_terminal_size(self):
         app, gcc = self.make_application()
         self.assertEqual(app.selection.selected, gcc)
         app.publish_result(RunResult(SOURCE_TEMPLATE, "g++ -std=c++17 -O0 -g", True, "Run"))
@@ -136,21 +140,27 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(all(span.text.isascii() for row in rows for span in row))
         self.assertEqual(rows[0][0], Span("Compiler: ", Style.MENU_INACTIVE))
         self.assertEqual(rows[1][0], Span("gcc options: ", Style.MENU_INACTIVE))
-        self.assertEqual(rows[2], (Span("-" * 40),))
-        self.assertEqual(rows[3][0], Span("Source ", Style.HEADER_ACTIVE))
-        self.assertNotIn("|", "".join(span.text for span in rows[3]))
-        self.assertIn(Span("Assembly", Style.HEADER_INACTIVE), rows[3])
+        header = rows[2]
+        self.assertEqual(header[0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertNotIn("|", "".join(span.text for span in header))
+        self.assertIn(Span("Assembly", Style.HEADER_INACTIVE), header)
         self.assertEqual(rows[page.layout.output.row - 2][0], Span("Output", Style.HEADER_INACTIVE))
         self.assertEqual(rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_INACTIVE))
-        self.assertEqual(rows[-2], (Span("-" * 40),))
+        self.assertEqual(rows[-2][0], Span(" > ", Style.GUTTER_INACTIVE))
         self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Tab/F6 Focus"))
         self.assertTrue(any(hit.action == "run" for hit in page.hits))
 
         app.router.focus = "source_controls"
         app.router.selected["source_controls"] = "clear"
         page = app.compose_screen()
-        self.assertEqual(page.frame.rows[3][0], Span("Source ", Style.HEADER_ACTIVE))
-        self.assertIn(Span("<Clear>", Style.HEADER_ACTIVE), page.frame.rows[3])
+        self.assertEqual(page.frame.rows[2][0], Span("Source ", Style.HEADER_ACTIVE))
+        self.assertIn(Span("<Clear>", Style.HEADER_ACTIVE), page.frame.rows[2])
+
+        app.router.focus = "directory"
+        page = app.compose_screen()
+        self.assertEqual(page.frame.rows[-2][0], Span(" > ", Style.GUTTER_ACTIVE))
+        self.assertEqual(page.frame.rows[page.layout.export_header][0], Span("Export md to dir ", Style.HEADER_ACTIVE))
+        self.assertEqual(page.frame.cursor, Cursor(page.layout.export_field, 3))
 
     def test_tab_edits_source_and_modified_tab_changes_focus(self):
         app, _ = self.make_application(120)
@@ -163,8 +173,8 @@ class ScreenTests(unittest.TestCase):
         app.router.route(Key("focus_next"), groups, page)
         self.assertEqual(app.router.focus, "assembly")
         page = app.compose_screen()
-        self.assertIn(Span("Assembly", Style.HEADER_ACTIVE), page.frame.rows[3])
-        self.assertEqual(page.frame.rows[3][0], Span("Source ", Style.HEADER_INACTIVE))
+        self.assertIn(Span("Assembly", Style.HEADER_ACTIVE), page.frame.rows[2])
+        self.assertEqual(page.frame.rows[2][0], Span("Source ", Style.HEADER_INACTIVE))
 
     def test_gutter_follows_scroll_and_paste_starts_disabled(self):
         app, _ = self.make_application(120)
@@ -172,9 +182,10 @@ class ScreenTests(unittest.TestCase):
         app.assembly.top = 99
         page = app.compose_screen()
         line = page.frame.rows[page.layout.source.row]
-        self.assertEqual(line[0], Span("  1 ", Style.HEADER_INACTIVE))
-        self.assertIn(Span(" 100 ", Style.HEADER_INACTIVE), line)
-        self.assertIn(Span("[Paste]", Style.HEADER_DISABLED), page.frame.rows[3])
+        self.assertEqual(line[0], Span("  1 ", Style.GUTTER_ACTIVE))
+        last_row = page.layout.assembly.row + page.layout.assembly.height - 1
+        self.assertIn(Span(" 100 ", Style.GUTTER_INACTIVE), page.frame.rows[last_row])
+        self.assertIn(Span("[Paste]", Style.HEADER_DISABLED_ACTIVE), page.frame.rows[2])
         self.assertFalse(any(hit.action == "paste" for hit in page.hits))
         app.editor.copy_line()
         self.assertTrue(any(hit.action == "paste" for hit in app.compose_screen().hits))
@@ -182,6 +193,23 @@ class ScreenTests(unittest.TestCase):
         action = app.router.route(click, {}, page)
         app.dispatch(action, page.layout, Mock())
         self.assertEqual(app.editor.buffer.caret, Position())
+
+    def test_mouse_wheel_scrolls_hovered_body_and_keeps_source_focus_and_caret(self):
+        app, _ = self.make_application(120)
+        lines = tuple(str(i) for i in range(20))
+        app.assembly.replace(lines)
+        app.output.replace(lines)
+        page = app.compose_screen()
+        layout = page.layout
+        for rect in (layout.source, layout.assembly, layout.output):
+            action = app.router.route(Wheel(rect.row, rect.column, 1), {}, page)
+            app.dispatch(action, layout, Mock())
+        self.assertEqual((app.composer.editor_view.top, app.assembly.top, app.output.top), (3, 3, 3))
+        self.assertEqual(app.router.focus, "source")
+        self.assertEqual(app.editor.buffer.caret, Position())
+        self.assertIsNone(app.compose_screen().frame.cursor)
+        app.dispatch(app.router.route(Key("right"), {}, page), layout, Mock())
+        self.assertEqual(app.compose_screen().frame.cursor, Cursor(layout.source.row, layout.source_gutter + 1))
 
     def test_clipboard_shortcuts_use_source_actions_only_when_source_is_focused(self):
         app, _ = self.make_application(120)

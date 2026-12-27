@@ -137,14 +137,27 @@ class Application:
         elif name == "activate":
             self.activate(action.value, worker)
         elif name == "source":
+            self.composer.editor_view.resume_caret_tracking()
             self.editor.key(action.key, layout.source.height)
         elif name == "directory":
             self.export.key(action.key)
         elif name == "place_caret":
             self.place_caret(action, layout)
+        elif name == "scroll_lines":
+            self.scroll_lines(action.value, action.lines, layout)
         elif name in ("assembly", "output"):
             pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
             pane.scroll(action.key.name, rect.width, rect.height)
+
+    def scroll_lines(self, pane: str, lines: int, layout) -> None:
+        if pane == "source":
+            self.composer.editor_view.scroll_lines(self.editor, lines, layout.source.height)
+        elif pane == "assembly":
+            rect = layout.assembly_text
+            self.assembly.scroll_lines(lines, rect.width, rect.height)
+        elif pane == "output":
+            rect = layout.output
+            self.output.scroll_lines(lines, rect.width, rect.height)
 
     def place_caret(self, action, layout) -> None:
         if action.value == "source":

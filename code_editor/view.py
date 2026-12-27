@@ -41,19 +41,31 @@ class EditorView:
         self.top = self.left = 0
         self._key = None
         self._rows = ()
+        self._scroll_revision = None
 
-    def keep_caret_visible(self, lines, caret, width, height) -> int:
+    def keep_caret_visible(self, lines, caret, column: int, width: int, height: int) -> None:
         line = lines[caret.row]
-        column = cell_width(line[:caret.column])
-        self.top = min(self.top, max(0, len(lines) - height))
         self.top = max(0, min(self.top, caret.row), caret.row - height + 1)
         self.left = min(self.left, max(0, cell_width(line) - width + 1))
         self.left = max(0, min(self.left, column), column - width + 1)
-        return column
+
+    def clamp_top(self, line_count: int, height: int) -> None:
+        self.top = min(max(0, self.top), max(0, line_count - height))
+
+    def scroll_lines(self, editor, lines: int, height: int) -> None:
+        self.top += lines
+        self.clamp_top(len(editor.buffer.lines), height)
+        self._scroll_revision = editor.revision
+
+    def resume_caret_tracking(self) -> None:
+        self._scroll_revision = None
 
     def render(self, editor, width, height):
         lines, caret = editor.buffer.lines, editor.buffer.caret
-        column = self.keep_caret_visible(lines, caret, width, height)
+        column = cell_width(lines[caret.row][:caret.column])
+        self.clamp_top(len(lines), height)
+        if self._scroll_revision != editor.revision:
+            self.keep_caret_visible(lines, caret, column, width, height)
         key = editor.revision, self.top, self.left, width, height
         if key != self._key:
             self._rows = tuple(
@@ -61,9 +73,12 @@ class EditorView:
                 for row in range(self.top, self.top + height)
             )
             self._key = key
-        return self._rows, Cursor(caret.row - self.top, column - self.left)
+        row, column = caret.row - self.top, column - self.left
+        cursor = Cursor(row, column) if 0 <= row < height and 0 <= column < width else None
+        return self._rows, cursor
 
     def place_caret(self, editor, row: int, column: int) -> None:
+        self.resume_caret_tracking()
         lines = editor.buffer.lines
         target_row = min(self.top + row, len(lines) - 1)
         if column < 0:

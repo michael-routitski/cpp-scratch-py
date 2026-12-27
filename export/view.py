@@ -6,6 +6,7 @@ from terminal_kernel.types import Control, Span, Style
 
 SAVE = Control("save", "[Save]")
 EXPORT_HEADER = "Export md to dir "
+PATH_GUTTER = " > "
 
 
 class ExportView:
@@ -38,14 +39,20 @@ class ExportView:
         feedback = f"  {self.feedback}" if self.feedback else ""
         return ControlRow(EXPORT_HEADER, (SAVE,), fixed_text=feedback)
 
-    def field(self, width: int):
+    def field(self, width: int, focused: bool = False):
+        path_width = width - len(PATH_GUTTER)
         caret = cell_width(self.directory[:self.column])
-        self.left = min(self.left, max(0, cell_width(self.directory) - width + 1))
-        self.left = max(0, min(self.left, caret), caret - width + 1)
-        return fit_row((Span(self.directory),), width, self.left), caret - self.left
+        self.left = min(self.left, max(0, cell_width(self.directory) - path_width + 1))
+        self.left = max(0, min(self.left, caret), caret - path_width + 1)
+        gutter = Span(PATH_GUTTER, Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE)
+        text = fit_row((Span(self.directory),), path_width, self.left)
+        return (gutter, *text), caret - self.left + len(PATH_GUTTER)
 
     def place_caret(self, column: int) -> None:
-        target = self.left + column
+        if column < len(PATH_GUTTER):
+            self.column = 0
+            return
+        target = self.left + column - len(PATH_GUTTER)
         cells = 0
         for index, character in enumerate(self.directory):
             cells += cell_width(character, cells)

@@ -5,7 +5,7 @@ from collections import deque
 from contextlib import contextmanager
 
 from terminal_kernel.text import fit_row
-from terminal_kernel.types import Click, Key, Style
+from terminal_kernel.types import Click, Key, Style, Wheel
 
 SPECIAL_KEYS = {
     curses.KEY_UP: "up", curses.KEY_DOWN: "down", curses.KEY_LEFT: "left",
@@ -23,6 +23,9 @@ ESCAPE_SHORTCUTS = {
     "\x03": "copy", "[99;7u": "copy", "[27;7;99~": "copy",
     "\x16": "paste", "[118;7u": "paste", "[27;7;118~": "paste",
 }
+MOUSE_CLICK = curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED
+WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
+WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0)
 CONTROL_KEYS = {
     "\t": "tab", "\r": "enter", "\n": "enter", "\x08": "backspace",
     "\x7f": "backspace", "\x1a": "undo", "\x19": "redo", "\x03": "quit",
@@ -40,7 +43,7 @@ def open_terminal():
         if hasattr(curses, "set_escdelay"):
             curses.set_escdelay(25)
         if hasattr(curses, "mousemask"):
-            curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED)
+            curses.mousemask(MOUSE_CLICK | WHEEL_UP | WHEEL_DOWN)
         yield PosixTerminal(window, initialize_styles())
     finally:
         window.keypad(False)
@@ -54,7 +57,10 @@ def initialize_styles() -> dict[Style, int]:
         Style.NORMAL: curses.A_NORMAL,
         Style.HEADER_INACTIVE: curses.A_DIM, Style.MENU_INACTIVE: curses.A_DIM,
         Style.HEADER_ACTIVE: curses.A_BOLD, Style.MENU_ACTIVE: curses.A_BOLD,
-        Style.HEADER_DISABLED: curses.A_DIM, Style.MENU_DISABLED: curses.A_DIM,
+        Style.HEADER_DISABLED_ACTIVE: curses.A_DIM, Style.HEADER_DISABLED_INACTIVE: curses.A_DIM,
+        Style.MENU_DISABLED: curses.A_DIM,
+        Style.GUTTER_ACTIVE: curses.A_NORMAL, Style.GUTTER_INACTIVE: curses.A_NORMAL,
+        Style.STATUS_BAR: curses.A_NORMAL,
         Style.DIRECTIVE: curses.A_NORMAL, Style.PARENTHESIS: curses.A_BOLD,
         Style.BRACE: curses.A_BOLD, Style.SUCCESS: curses.A_BOLD, Style.ERROR: curses.A_BOLD,
     }
@@ -69,17 +75,22 @@ def initialize_styles() -> dict[Style, int]:
         pass
     white = 231 if curses.COLORS >= 256 else 15 if curses.COLORS >= 16 else curses.COLOR_WHITE
     gray = 236 if curses.COLORS >= 256 else 8 if curses.COLORS >= 16 else curses.COLOR_BLACK
+    inactive_gray = 234 if curses.COLORS >= 256 else curses.COLOR_BLACK
     dim_white = 250 if curses.COLORS >= 256 else curses.COLOR_WHITE
     disabled = 245 if curses.COLORS >= 256 else dim_white
     for style in (Style.HEADER_INACTIVE, Style.MENU_INACTIVE):
         styles[style] = curses.A_NORMAL
     if curses.COLORS >= 256:
-        for style in (Style.HEADER_DISABLED, Style.MENU_DISABLED):
+        for style in (Style.HEADER_DISABLED_ACTIVE, Style.HEADER_DISABLED_INACTIVE, Style.MENU_DISABLED):
             styles[style] = curses.A_NORMAL
     palette = (
         (Style.HEADER_ACTIVE, white, gray),
-        (Style.HEADER_INACTIVE, dim_white, gray),
-        (Style.HEADER_DISABLED, disabled, gray),
+        (Style.HEADER_INACTIVE, dim_white, inactive_gray),
+        (Style.HEADER_DISABLED_ACTIVE, disabled, gray),
+        (Style.HEADER_DISABLED_INACTIVE, disabled, inactive_gray),
+        (Style.GUTTER_ACTIVE, dim_white, gray),
+        (Style.GUTTER_INACTIVE, dim_white, inactive_gray),
+        (Style.STATUS_BAR, dim_white, gray),
         (Style.MENU_ACTIVE, white, background),
         (Style.MENU_INACTIVE, dim_white, background),
         (Style.MENU_DISABLED, disabled, background),
@@ -117,14 +128,14 @@ class PosixTerminal:
         except curses.error:
             return None
 
-    def poll(self) -> Key | Click | None:
+    def poll(self) -> Key | Click | Wheel | None:
         value = self.read_input()
         if value == "\x1b":
             return self.read_escape_shortcut()
         if value is None:
             return None
         if value == curses.KEY_MOUSE:
-            return read_click()
+            return read_mouse()
         if isinstance(value, int):
             action = SPECIAL_KEYS.get(value)
             if action == "resize":
@@ -188,11 +199,15 @@ class PosixTerminal:
             self.window.move(cursor.row, cursor.column)
 
 
-def read_click() -> Click | None:
+def read_mouse() -> Click | Wheel | None:
     try:
         _, column, row, _, buttons = curses.getmouse()
     except curses.error:
         return None
-    if buttons & (curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED):
+    if buttons & WHEEL_UP:
+        return Wheel(row, column, -1)
+    if buttons & WHEEL_DOWN:
+        return Wheel(row, column, 1)
+    if buttons & MOUSE_CLICK:
         return Click(row, column)
     return None
