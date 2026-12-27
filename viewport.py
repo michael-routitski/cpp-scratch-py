@@ -1,0 +1,45 @@
+"""Share independent, cached scrolling behavior between read-only text panes."""
+
+from terminal_kernel.text import cell_width, fit_row
+from terminal_kernel.types import Span
+
+
+class TextViewport:
+    def __init__(self):
+        self.lines: tuple[str, ...] = ()
+        self.top = self.left = self.longest = 0
+        self._cache_key = None
+        self._rows = ()
+
+    def replace(self, lines: tuple[str, ...]) -> None:
+        self.lines = lines
+        self.top = self.left = 0
+        self.longest = max(map(cell_width, lines), default=0)
+        self._cache_key = None
+
+    def clamp(self, width: int, height: int) -> None:
+        self.top = min(max(0, self.top), max(0, len(self.lines) - height))
+        self.left = min(max(0, self.left), max(0, self.longest - width))
+
+    def scroll(self, key: str, width: int, height: int) -> None:
+        if key == "home":
+            self.top = 0
+        elif key == "end":
+            self.top = len(self.lines)
+        else:
+            vertical = {"up": -1, "down": 1, "page_up": -height, "page_down": height}
+            horizontal = {"left": -1, "right": 1}
+            self.top += vertical.get(key, 0)
+            self.left += horizontal.get(key, 0)
+        self.clamp(width, height)
+
+    def rows(self, width: int, height: int):
+        self.clamp(width, height)
+        key = width, height, self.top, self.left
+        if key != self._cache_key:
+            self._rows = tuple(
+                fit_row((Span(self.lines[index]),) if index < len(self.lines) else (), width, self.left)
+                for index in range(self.top, self.top + height)
+            )
+            self._cache_key = key
+        return self._rows

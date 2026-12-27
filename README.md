@@ -1,2 +1,37 @@
 # cpp-scratch-py
-Terminal scratchpad for quick C++ code experiments with assembly output and copiler flags, support clang and gcc 
+
+A terminal scratchpad for compiling and running small C++ programs, inspecting their assembly, and saving experiments as Markdown.
+
+## Run
+
+Use Linux, Python 3.10 or later with curses, and at least one C++ driver and its toolchain on `PATH`. The application uses the Python standard library.
+
+```sh
+python3 main.py
+```
+
+The terminal needs at least 40 columns and 12 rows. The source and assembly panes resize in a 60/40 split after reserving the divider column.
+
+The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. GCC is selected first when available. The selected optimization level and debug setting are kept separately for GCC and Clang.
+
+## Controls
+
+| Action | Key |
+| --- | --- |
+| Move between the editor, panes and controls | Tab / Shift+Tab |
+| Choose a control within a header | Left / Right |
+| Activate a focused control | Enter / Space |
+| Insert indentation in the editor | F2 |
+| Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
+| Build and run | F5 |
+| Scroll assembly or output | Arrows, Page Up / Page Down, Home / End |
+| Save from the export directory field | Enter |
+| Quit | F10 or Ctrl+C |
+
+You can also click controls and pane bodies in terminals with mouse reporting.
+
+## Build and export
+
+The scratchpad compiles with C++17, generates assembly with the same options, then runs the executable with EOF on stdin. It uses a two-second timeout per version probe, 15 seconds per compiler stage, and five seconds for execution. The run command is displayed with its original temporary paths, which are cleaned up after the run.
+
+Enter an existing directory in the footer and activate **Save**. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. Each `cpp-scratch_yyMMdd-hhmmss.md` contains the full command, current editor text, assembly, and output or errors. Saving within the same second to the same directory preserves the earlier file.
