@@ -23,7 +23,7 @@ INCLUDE_CATEGORIES = ("numerics", "strings", "STL", "IO")
 MAX_INCLUDE_DESCRIPTION = 32
 
 SHORTCUTS = (
-    "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | "
+    "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
     "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
@@ -98,6 +98,7 @@ class Style(Enum):
     RESET_ACTIVE = auto()
     CLEAR_ACTIVE = auto()
     MIRROR_ENABLED = auto()
+    SELECTION = auto()
 
 
 class Color(Enum):
@@ -117,6 +118,7 @@ class Color(Enum):
     MAGENTA = (5, 5, 5)
     CYAN = (6, 6, 6)
     YELLOW = (3, 3, 3)
+    SELECTION_BACKGROUND = (24, 4, 0)
 
     def index(self, colors: int) -> int:
         indexed, extended, basic = self.value
@@ -154,6 +156,7 @@ APPEARANCES = {
     Style.RESET_ACTIVE: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
     Style.CLEAR_ACTIVE: Appearance(Color.RED, Color.PANE_ACTIVE, bold=True),
     Style.MIRROR_ENABLED: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
+    Style.SELECTION: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
 }

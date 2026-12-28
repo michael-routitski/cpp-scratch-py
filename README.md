@@ -28,7 +28,7 @@ The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++
 
 The source buffer opens with the runnable template from `config/template.cpp`. **Reset** reloads the template, **Clear** empties the buffer, and **Run** builds and runs the current source. The bottom status bar lists the keyboard shortcuts.
 
-**Copy** and **Cut** put the entire line at the source caret into the scratchpad's line clipboard. **Paste** fills a blank line or inserts the copied line below the caret's current line. Cut and Paste can be undone.
+Hold Shift while using the arrow keys to select source text, including selections spanning multiple lines. **Copy** and **Cut** operate on the selected text. **Paste** replaces an active selection or inserts at the caret. Cut and Paste can be undone.
 
 ## Controls
 
@@ -39,8 +39,9 @@ The source buffer opens with the runnable template from `config/template.cpp`. *
 | Activate a focused control | Enter / Space |
 | Insert a literal tab in the editor | Tab |
 | Insert four spaces in the editor | F2 |
+| Select source text | Shift + Arrow keys |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
-| Cut / copy / paste a source line | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
+| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
 | Build and run | F5 |
 | Scroll Assembly, Output, or Includes | Arrows, Page Up / Page Down, Home / End |
 | Switch between the Includes list and its category buttons | Tab |

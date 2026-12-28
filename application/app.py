@@ -217,13 +217,13 @@ class Application:
                 self.editor.clear()
         elif action == "copy":
             if not self.mirror.connected:
-                self.editor.copy_line()
+                self.editor.copy_selection()
         elif action == "cut":
             if not self.mirror.connected:
-                self.editor.cut_line()
+                self.editor.cut_selection()
         elif action == "paste":
             if not self.mirror.connected:
-                self.editor.paste_line()
+                self.editor.paste_selection()
         elif action == "run":
             self.start_run(worker)
         elif action == "save":

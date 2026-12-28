@@ -225,16 +225,17 @@ class ScreenTests(unittest.TestCase):
         self.assertIsNone(app.editor.copied_line)
 
         app.router.focus = "source"
-        app.dispatch(app.router.route(Key("paste"), groups, page), page.layout, worker)
+        app.editor.buffer.caret = Position()
+        app.editor.key(Key("shift_right"), page.layout.source.height)
         app.dispatch(app.router.route(Key("copy"), groups, page), page.layout, worker)
-        self.assertEqual(app.editor.buffer.text, "first\nsecond")
-        self.assertEqual(app.editor.copied_line, "first")
+        self.assertEqual(app.editor.copied_line, "f")
         app.dispatch(app.router.route(Key("cut"), groups, page), page.layout, worker)
-        self.assertEqual(app.editor.buffer.text, "second")
+        self.assertEqual(app.editor.buffer.text, "irst\nsecond")
 
-        app.router.focus = "source_controls"
+        app.router.focus = "source"
+        app.editor.buffer.caret = Position()
         app.dispatch(app.router.route(Key("paste"), groups, page), page.layout, worker)
-        self.assertEqual(app.editor.buffer.text, "second\nfirst")
+        self.assertEqual(app.editor.buffer.text, "first\nsecond")
 
 
 class PresentationTests(unittest.TestCase):

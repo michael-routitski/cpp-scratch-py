@@ -15,9 +15,9 @@ def source_controls(editor, can_run: bool, editable: bool = True) -> tuple[Contr
         Control("run", "[Run]", can_run),
         Control("reset", "[Reset]", editable),
         Control("clear", "[Clear]", editable),
-        Control("copy", "[Copy]", editable),
-        Control("cut", "[Cut]", editable),
-        Control("paste", "[Paste]", editable and editor.copied_line is not None),
+        Control("copy", "[Copy]", editable and editor.has_selection),
+        Control("cut", "[Cut]", editable and editor.has_selection),
+        Control("paste", "[Paste]", editable and editor.copied_text is not None),
         Control("undo", "[Undo]", editable and bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", editable and bool(editor.history.redo_stack)),
     )
@@ -55,6 +55,28 @@ def highlight_error_suffix(spans, column: int):
     return tuple(span for span in result if span.text)
 
 
+def highlight_selection(spans, start: int, end: int):
+    """Apply the selection style to a character interval while preserving text."""
+    result = []
+    offset = 0
+    for span in spans:
+        span_end = offset + len(span.text)
+        if span_end <= start or offset >= end:
+            result.append(span)
+        else:
+            before = max(0, start - offset)
+            selected_start = min(len(span.text), before)
+            selected_end = min(len(span.text), max(0, end - offset))
+            if selected_start:
+                result.append(Span(span.text[:selected_start], span.style))
+            if selected_end > selected_start:
+                result.append(Span(span.text[selected_start:selected_end], Style.SELECTION))
+            if selected_end < len(span.text):
+                result.append(Span(span.text[selected_end:], span.style))
+        offset = span_end
+    return tuple(span for span in result if span.text)
+
+
 class EditorView:
     def __init__(self):
         self.top = self.left = 0
@@ -85,13 +107,11 @@ class EditorView:
         self.clamp_top(len(lines), height)
         if self._scroll_revision != editor.revision:
             self.keep_caret_visible(lines, caret, column, width, height)
-        key = editor.revision, self.top, self.left, width, height, error_location
+        key = editor.revision, editor.selection_range, self.top, self.left, width, height, error_location
         if key != self._key:
             rows = tuple(
                 fit_row(
-                    highlight_error_suffix(highlight_line(lines[row]), error_location.column)
-                    if error_location is not None and row < len(lines) and row == error_location.row
-                    else highlight_line(lines[row]) if row < len(lines) else (),
+                    self.render_line(lines, row, error_location, editor.selection_range),
                     width, self.left,
                 )
                 for row in range(self.top, self.top + height)
@@ -102,8 +122,24 @@ class EditorView:
         cursor = Cursor(row, column) if 0 <= row < height and 0 <= column < width else None
         return self._rows, cursor
 
+    def render_line(self, lines, row, error_location, selection):
+        if row >= len(lines):
+            return ()
+        spans = highlight_line(lines[row])
+        if error_location is not None and row == error_location.row:
+            spans = highlight_error_suffix(spans, error_location.column)
+        if selection is not None:
+            start, end = selection
+            if start.row <= row <= end.row:
+                selected_start = start.column if row == start.row else 0
+                selected_end = end.column if row == end.row else len(lines[row])
+                if selected_start < selected_end:
+                    spans = highlight_selection(spans, selected_start, selected_end)
+        return spans
+
     def place_caret(self, editor, row: int, column: int) -> None:
         self.resume_caret_tracking()
+        editor.clear_selection()
         lines = editor.buffer.lines
         target_row = min(self.top + row, len(lines) - 1)
         if column < 0:

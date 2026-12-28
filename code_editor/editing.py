@@ -14,7 +14,26 @@ class Editor:
     buffer: SourceBuffer = field(default_factory=SourceBuffer)
     history: EditHistory = field(default_factory=EditHistory)
     revision: int = 0
-    copied_line: str | None = None
+    copied_text: str | None = None
+    selection_anchor: Position | None = None
+
+    @property
+    def copied_line(self) -> str | None:
+        """Compatibility view for callers that previously inspected the line clipboard."""
+        return self.copied_text
+
+    @property
+    def selection_range(self) -> tuple[Position, Position] | None:
+        if self.selection_anchor is None or self.selection_anchor == self.buffer.caret:
+            return None
+        return tuple(sorted((self.selection_anchor, self.buffer.caret)))
+
+    @property
+    def has_selection(self) -> bool:
+        return self.selection_range is not None
+
+    def clear_selection(self) -> None:
+        self.selection_anchor = None
 
     @classmethod
     def new_scratchpad(cls) -> "Editor":
@@ -43,7 +62,7 @@ class Editor:
             self.replace(position, position, "\n" + directive, caret=caret)
 
     def copy_line(self) -> None:
-        self.copied_line = self.buffer.lines[self.buffer.caret.row]
+        self.copied_text = self.buffer.lines[self.buffer.caret.row]
 
     def cut_line(self) -> None:
         self.copy_line()
@@ -52,15 +71,38 @@ class Editor:
         self.replace(start, end, "", caret=caret)
 
     def paste_line(self) -> None:
-        if self.copied_line is None:
+        if self.copied_text is None:
             return
         row = self.buffer.caret.row
         current = self.buffer.lines[row]
         end = Position(row, len(current))
         if current.strip():
-            self.replace(end, end, "\n" + self.copied_line, caret=Position(row + 1))
+            self.replace(end, end, "\n" + self.copied_text, caret=Position(row + 1))
         else:
-            self.replace(Position(row), end, self.copied_line, caret=Position(row))
+            self.replace(Position(row), end, self.copied_text, caret=Position(row))
+
+    def copy_selection(self) -> bool:
+        selected = self.selection_range
+        if selected is None:
+            return False
+        self.copied_text = self.buffer.text_between(*selected)
+        return True
+
+    def cut_selection(self) -> bool:
+        selected = self.selection_range
+        if selected is None:
+            return False
+        self.copied_text = self.buffer.text_between(*selected)
+        self.replace(*selected, "", caret=selected[0])
+        return True
+
+    def paste_selection(self) -> bool:
+        if self.copied_text is None:
+            return False
+        selected = self.selection_range
+        start, end = selected if selected is not None else (self.buffer.caret, self.buffer.caret)
+        self.replace(start, end, self.copied_text, caret=start.after(self.copied_text))
+        return True
 
     def replace_source(self, text: str) -> None:
         end = Position(len(self.buffer.lines) - 1, len(self.buffer.lines[-1]))
@@ -72,12 +114,14 @@ class Editor:
             return False
         self.buffer = SourceBuffer(lines=text.split("\n"), caret=Position())
         self.history = EditHistory()
+        self.clear_selection()
         self.revision += 1
         return True
 
     def replace(
         self, start: Position, end: Position, text: str, caret: Position | None = None,
     ) -> None:
+        self.clear_selection()
         removed = self.buffer.text_between(start, end)
         if removed == text:
             if caret is not None:
@@ -95,20 +139,41 @@ class Editor:
             "left", "right", "home", "end", "up", "down", "page_up", "page_down",
         ):
             return
+        movement = key.name.removeprefix("shift_")
+        navigation = ("left", "right", "home", "end", "up", "down", "page_up", "page_down")
+        if movement in navigation:
+            if key.name.startswith("shift_"):
+                if self.selection_anchor is None:
+                    self.selection_anchor = self.buffer.caret
+                self.move(movement, page_height)
+            elif self.selection_range is not None:
+                self.collapse_selection(movement)
+            else:
+                self.move(movement, page_height)
+            return
+
         caret = self.buffer.caret
+        selected = self.selection_range
         if key.name == "backspace":
-            self.replace(self.buffer.previous(caret), caret, "")
+            start, end = selected if selected is not None else (self.buffer.previous(caret), caret)
+            self.replace(start, end, "")
         elif key.name == "delete":
-            self.replace(caret, self.buffer.following(caret), "")
+            start, end = selected if selected is not None else (caret, self.buffer.following(caret))
+            self.replace(start, end, "")
         elif key.name in ("text", "enter", "indent", "tab"):
             text = {"enter": "\n", "indent": " " * TAB_WIDTH, "tab": "\t"}.get(key.name, key.text)
-            self.replace(caret, caret, text)
+            start, end = selected if selected is not None else (caret, caret)
+            self.replace(start, end, text)
         elif key.name in ("undo", "redo"):
             self.apply_history(key.name)
-        else:
-            self.move(key.name, page_height)
+
+    def collapse_selection(self, movement: str) -> None:
+        start, end = self.selection_range
+        self.buffer.caret = start if movement in ("left", "up", "home", "page_up") else end
+        self.clear_selection()
 
     def apply_history(self, action: str) -> None:
+        self.clear_selection()
         history = self.history
         if action == "undo" and history.undo_stack:
             history.undo(self.buffer)

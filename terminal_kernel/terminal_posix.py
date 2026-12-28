@@ -16,6 +16,14 @@ SPECIAL_KEYS = {
     curses.KEY_RESIZE: "resize", curses.KEY_ENTER: "enter",
     curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F10: "quit",
 }
+for key_code, action in (
+    (getattr(curses, "KEY_SLEFT", None), "shift_left"),
+    (getattr(curses, "KEY_SRIGHT", None), "shift_right"),
+    (getattr(curses, "KEY_SR", None), "shift_up"),
+    (getattr(curses, "KEY_SF", None), "shift_down"),
+):
+    if key_code is not None:
+        SPECIAL_KEYS[key_code] = action
 ALT_ARROW_NAMES = {b"kUP3": "focus_up", b"kDN3": "focus_down", b"kLFT3": "focus_left", b"kRIT3": "focus_right"}
 ALT_ARROW_KEYS = {
     curses.KEY_UP: "focus_up", curses.KEY_DOWN: "focus_down",
@@ -23,6 +31,7 @@ ALT_ARROW_KEYS = {
 }
 ESCAPE_SHORTCUTS = {
     "[1;3A": "focus_up", "[1;3B": "focus_down", "[1;3C": "focus_right", "[1;3D": "focus_left",
+    "[1;2A": "shift_up", "[1;2B": "shift_down", "[1;2C": "shift_right", "[1;2D": "shift_left",
     "\t": None, "[9;3u": None, "[27;3;9~": None,
     "\x18": "cut", "[120;7u": "cut", "[27;7;120~": "cut",
     "\x03": "copy", "[99;7u": "copy", "[27;7;99~": "copy",
