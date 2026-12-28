@@ -31,7 +31,11 @@ class Layout:
     output: Rect
     includes: Rect
     export_header: int
+    mirror_header: int
     export_field: int
+    mirror_field: int
+    export: Rect
+    mirror: Rect
     source_gutter: int
     assembly_gutter: int
     output_gutter: int
@@ -75,7 +79,9 @@ def screen_layout(
         Rect(3, source_width, assembly_width, split_height - 1),
         Rect(4 + split_height, 0, source_width, output_height - 2),
         Rect(4 + split_height, source_width, assembly_width, output_height - 2),
-        height - 3, height - 2,
+        height - 3, height - 3, height - 2, height - 2,
+        Rect(height - 2, 0, source_width, 1),
+        Rect(height - 2, source_width, assembly_width, 1),
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
         gutter_width(output_lines, source_width), gutter_width(includes_lines, assembly_width),
     )

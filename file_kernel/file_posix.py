@@ -2,8 +2,16 @@
 
 import os
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+
+
+@dataclass(frozen=True)
+class FileStamp:
+    modified_ns: int
+    size: int
+    inode: int
 
 
 class PosixFiles:
@@ -52,6 +60,22 @@ class PosixFiles:
         if not path.is_dir():
             raise NotADirectoryError(str(path))
         return path
+
+    def resolve_file(self, text: str, base: Path) -> Path:
+        if not text:
+            raise ValueError("Enter a C++ file path")
+        path = Path(text).expanduser()
+        path = (base / path).resolve(strict=True)
+        if not path.is_file():
+            raise ValueError(f"Not a file: {path}")
+        return path
+
+    def read_text(self, path: Path) -> str:
+        return path.read_text(encoding="utf-8")
+
+    def file_stamp(self, path: Path) -> FileStamp:
+        stat = path.stat()
+        return FileStamp(stat.st_mtime_ns, stat.st_size, stat.st_ino)
 
     def publish_text(self, path: Path, text: str) -> None:
         """Publish a complete UTF-8 file without replacing an existing name."""

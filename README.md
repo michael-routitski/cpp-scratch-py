@@ -9,7 +9,6 @@ Created to satify the need to run similar tool in the local terminal with locall
 ## Screenshot
 <img width="1919" height="1040" alt="cpp-scratch-py-1" src="https://github.com/user-attachments/assets/6a432a42-7886-4de2-a2f6-01165ae43ddd" />
 
-
 ## Install and run
 
 Use Linux, Python 3.10 or later with curses, and at least one C++ driver and its toolchain on `PATH`. The application uses the Python standard library.
@@ -23,7 +22,7 @@ The installer copies the runtime to `~/.local/bin/scratch-cpp-py` and creates th
 
 You can run from the checkout with `python3 main.py`. To remove the installed app directory and launcher, run `./uninstall.sh` from the checkout.
 
-The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes. Output and Includes share the row below it. Both splits are 50/50. Source and Assembly have numbered gutters.
+The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes. Output and Includes share the row below it. Both splits are 50/50. Source, Assembly, Output and Includes have numbered gutters. The bottom footer is split between Markdown Export and Mirror.
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options.
 
@@ -47,11 +46,14 @@ The source buffer opens with the runnable template from `config/template.cpp`. *
 | Switch between the Includes list and its category buttons | Tab |
 | Insert the selected include | Enter / Space in the Includes list |
 | Save from the export directory field | Enter |
+| Connect or disconnect a mirrored C++ file | Enter in the Mirror path field, or the Connect/Disconnect buttons |
 | Quit | F10 or Ctrl+C |
 
 In terminals with mouse reporting, click controls or pane bodies and use the wheel to scroll the text pane under the pointer.
 
-Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Includes. From either lower pane it moves to the export path. Move up from the source editor to reach its toolbar and compiler controls.
+Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Includes. Output leads to Export and Includes leads to Mirror. Move up from the source editor to reach its toolbar and compiler controls.
+
+Enter a C++ path in the Mirror field and activate **Connect** to load it into Source and watch for saved changes. While connected, Source is scrollable but read-only and only **Run** remains enabled. Activate **Disconnect** to clear the path and restore editing.
 
 Includes lists common C++17 and POSIX headers from `config/includes.csv`. Choose a category to filter and choose it again to clear the filter. Click a header or press Enter on it to insert it into Source. Headers already in the source are hidden. Ctrl+Z undoes insertion from either Includes or Source.
 

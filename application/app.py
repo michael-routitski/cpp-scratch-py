@@ -17,6 +17,7 @@ from export.save import save_snapshot
 from export.view import SAVE, ExportView
 from application.input_router import InputRouter
 from includes_display.view import IncludesView
+from mirror.view import MirrorView
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
 from application.screen import FrameComposer
@@ -36,6 +37,7 @@ class Application:
         self.output = ResultBuffer()
         self.includes = IncludesView()
         self.export = ExportView()
+        self.mirror = MirrorView()
         self.router = InputRouter()
         self.composer = FrameComposer()
         self.cancel = Event()
@@ -59,7 +61,10 @@ class Application:
         dirty = True
         while True:
             jobs_changed = self.collect_jobs()
-            if dirty or jobs_changed:
+            mirror_changed = self.mirror.poll(self.files, self.editor)
+            if mirror_changed:
+                self.composer.editor_view.resume_caret_tracking()
+            if dirty or jobs_changed or mirror_changed:
                 page = self.compose_screen()
                 self.terminal.present(page.frame)
                 dirty = False
@@ -69,6 +74,7 @@ class Application:
             dirty = True
             if isinstance(event, Key) and event.name != "resize":
                 self.export.feedback = ""
+                self.mirror.feedback = "" if not self.mirror.connected else self.mirror.feedback
             groups = {name: row.controls for name, row in self.control_rows().items()}
             groups["save"] = (SAVE,)
             action = self.router.route(event, groups, page)
@@ -81,17 +87,21 @@ class Application:
     def control_rows(self):
         compiler, options = self.options_view.rows(self.selection)
         can_run = self.inventory_job is None and self.run_job is None
+        editable = not self.mirror.connected
         return {
             "compiler": compiler, "options": options,
-            "source_controls": ControlRow("Source ", source_controls(self.editor, can_run)),
+            "source_controls": ControlRow(
+                "Source ", source_controls(self.editor, can_run, editable=editable),
+            ),
             "includes_filters": self.includes.filters(),
+            "mirror": self.mirror.header(self.router.focus in ("mirror", "mirror_path")),
         }
 
     def compose_screen(self):
         height, width = self.terminal.size()
         self.includes.refresh(self.editor)
         return self.composer.compose(
-            height, width, self.editor, self.assembly, self.output, self.includes, self.export,
+            height, width, self.editor, self.assembly, self.output, self.includes, self.export, self.mirror,
             self.control_rows(), self.router, self.run_job is not None,
         )
 
@@ -144,13 +154,15 @@ class Application:
             self.includes.select_name(action.value)
         elif name == "source":
             self.composer.editor_view.resume_caret_tracking()
-            self.editor.key(action.key, layout.source.height)
+            self.editor.key(action.key, layout.source.height, editable=not self.mirror.connected)
         elif name == "directory":
             self.export.key(action.key)
+        elif name == "mirror_path":
+            self.mirror.key(action.key)
         elif name == "includes":
             if action.key.name == "enter" or action.key == Key("text", " "):
                 header = self.includes.selected_name()
-                if header is not None:
+                if header is not None and not self.mirror.connected:
                     self.editor.insert_include(header)
             else:
                 self.includes.move(action.key.name, layout.includes.height)
@@ -179,6 +191,8 @@ class Application:
             self.composer.editor_view.place_caret(self.editor, action.row, action.column - layout.source_gutter)
         elif action.value == "directory":
             self.export.place_caret(action.column)
+        elif action.value == "mirror_path":
+            self.mirror.place_caret(action.column)
 
     def activate(self, action: str, worker) -> None:
         if action.startswith("driver:"):
@@ -190,19 +204,26 @@ class Application:
         elif action.startswith("include:"):
             name = action.removeprefix("include:")
             self.includes.select_name(name)
-            self.editor.insert_include(name)
+            if not self.mirror.connected:
+                self.editor.insert_include(name)
         elif action in ("undo", "redo"):
-            self.editor.apply_history(action)
+            if not self.mirror.connected:
+                self.editor.apply_history(action)
         elif action == "reset":
-            self.editor.reset()
+            if not self.mirror.connected:
+                self.editor.reset()
         elif action == "clear":
-            self.editor.clear()
+            if not self.mirror.connected:
+                self.editor.clear()
         elif action == "copy":
-            self.editor.copy_line()
+            if not self.mirror.connected:
+                self.editor.copy_line()
         elif action == "cut":
-            self.editor.cut_line()
+            if not self.mirror.connected:
+                self.editor.cut_line()
         elif action == "paste":
-            self.editor.paste_line()
+            if not self.mirror.connected:
+                self.editor.paste_line()
         elif action == "run":
             self.start_run(worker)
         elif action == "save":
@@ -210,3 +231,9 @@ class Application:
             snapshot = ExportSnapshot(self.editor.buffer.text, self.result)
             result = save_snapshot(snapshot, self.export.directory, self.cwd, started, self.files)
             self.export.feedback = result.message
+        elif action == "connect":
+            if self.mirror.connect(self.files, self.cwd, self.editor):
+                self.composer.editor_view.resume_caret_tracking()
+        elif action == "disconnect":
+            self.mirror.disconnect()
+            self.composer.editor_view.resume_caret_tracking()

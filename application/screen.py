@@ -19,6 +19,7 @@ PANE_GROUPS = {
     "source_controls": ("source", "source_controls"),
     "includes_filters": ("includes", "includes_filters"),
     "save": ("save", "directory"),
+    "mirror": ("mirror", "mirror_path"),
 }
 
 
@@ -40,7 +41,7 @@ class FrameComposer:
     def __init__(self):
         self.editor_view = EditorView()
 
-    def compose(self, height, width, editor, assembly, output, includes, export, controls, router, running):
+    def compose(self, height, width, editor, assembly, output, includes, export, mirror, controls, router, running):
         layout = screen_layout(
             height, width, len(editor.buffer.lines), len(assembly.lines),
             len(output.lines), len(includes.entries),
@@ -59,14 +60,13 @@ class FrameComposer:
             cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
 
         self.lower_panes(rows, hits, layout, output, includes, controls, router)
-        rows.append(control_line(
-            export.header(), "save", layout.export_header, width, router, hits, margin=len(PATH_GUTTER),
-        ))
-        directory, caret = export.field(width, focused=router.focus in PANE_GROUPS["save"])
-        rows.append(directory)
-        hits.append(HitRegion(Rect(layout.export_field, 0, width, 1), "directory"))
+        self.footer_panes(rows, hits, layout, export, mirror, controls, router)
         if router.focus == "directory":
-            cursor = Cursor(layout.export_field, caret)
+            _, caret = export.field(layout.export.width, focused=True)
+            cursor = Cursor(layout.export_field, layout.export.column + caret)
+        elif router.focus == "mirror_path":
+            _, caret = mirror.field(layout.mirror.width, focused=True)
+            cursor = Cursor(layout.mirror_field, layout.mirror.column + caret)
         rows.append(shortcut_bar(width))
         return Screen(TerminalFrame(height, width, tuple(rows), cursor), layout, tuple(hits))
 
@@ -132,6 +132,24 @@ class FrameComposer:
             for index, name in enumerate(includes.visible_names(right.height))
         )
         hits.append(HitRegion(right, "includes"))
+
+    def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
+        left, right = layout.export, layout.mirror
+        rows.append((
+            *control_line(
+                export.header(), "save", layout.export_header, left.width, router, hits,
+                column=left.column, margin=len(PATH_GUTTER),
+            ),
+            *control_line(
+                mirror.header(router.focus in PANE_GROUPS["mirror"]), "mirror", layout.mirror_header,
+                right.width, router, hits, column=right.column, margin=len(PATH_GUTTER),
+            ),
+        ))
+        export_row, _ = export.field(left.width, focused=router.focus in PANE_GROUPS["save"])
+        mirror_row, _ = mirror.field(right.width, focused=router.focus in PANE_GROUPS["mirror"])
+        rows.append((*export_row, *mirror_row))
+        hits.append(HitRegion(left, "directory"))
+        hits.append(HitRegion(right, "mirror_path"))
 
 
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):

@@ -12,6 +12,7 @@ class ControlRow:
     controls: tuple[Control, ...] = ()
     separator: str = " "
     fixed_text: str = ""
+    fixed_style: Style | None = None
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ def render_controls(
             controls.append(ControlHit(column, end, control.action))
         column = end
     if row.fixed_text:
-        spans.append(Span(row.fixed_text, style))
+        spans.append(Span(row.fixed_text, row.fixed_style or style))
     offset = focus_offset(controls, focus, body_width)
     visible = tuple(
         ControlHit(

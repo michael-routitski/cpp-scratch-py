@@ -12,10 +12,12 @@ FOCUS_NEIGHBORS = {
     "source": {"up": "source_controls", "down": "output", "right": "assembly"},
     "assembly": {"up": "options", "down": "includes", "left": "source"},
     "output": {"up": "source", "down": "directory", "right": "includes"},
-    "includes": {"up": "assembly", "down": "directory", "left": "output"},
-    "includes_filters": {"up": "assembly", "down": "directory", "left": "output"},
-    "save": {"down": "directory"},
-    "directory": {},
+    "includes": {"up": "assembly", "down": "mirror_path", "left": "output"},
+    "includes_filters": {"up": "assembly", "down": "mirror_path", "left": "output"},
+    "save": {"down": "directory", "right": "mirror"},
+    "directory": {"right": "mirror_path"},
+    "mirror": {"down": "mirror_path", "left": "save"},
+    "mirror_path": {"left": "directory"},
 }
 LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
 
@@ -72,10 +74,12 @@ class InputRouter:
             return self.control_key(event, groups[self.focus])
         if self.focus == "directory" and event.name == "enter":
             return Action("activate", "save")
+        if self.focus == "mirror_path" and event.name == "enter":
+            return Action("activate", "connect")
         return Action(self.focus, key=event)
 
     def move_focus(self, direction: str, groups) -> None:
-        if self.focus in ("save", "directory") and direction == "up":
+        if self.focus in ("save", "directory", "mirror", "mirror_path") and direction == "up":
             self.set_focus(self.last_lower_pane)
             return
         group = FOCUS_NEIGHBORS[self.focus].get(direction)

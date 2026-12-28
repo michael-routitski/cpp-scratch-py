@@ -97,6 +97,7 @@ class Style(Enum):
     RUN_ACTIVE = auto()
     RESET_ACTIVE = auto()
     CLEAR_ACTIVE = auto()
+    MIRROR_ENABLED = auto()
 
 
 class Color(Enum):
@@ -152,6 +153,7 @@ APPEARANCES = {
     Style.RUN_ACTIVE: Appearance(Color.GREEN, Color.PANE_ACTIVE, bold=True),
     Style.RESET_ACTIVE: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
     Style.CLEAR_ACTIVE: Appearance(Color.RED, Color.PANE_ACTIVE, bold=True),
+    Style.MIRROR_ENABLED: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
 }

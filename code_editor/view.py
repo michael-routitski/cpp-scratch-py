@@ -10,16 +10,16 @@ from application.viewport import fade_overflow
 from result_display.errors import SourceErrorLocation
 
 
-def source_controls(editor, can_run: bool) -> tuple[Control, ...]:
+def source_controls(editor, can_run: bool, editable: bool = True) -> tuple[Control, ...]:
     return (
         Control("run", "[Run]", can_run),
-        Control("reset", "[Reset]"),
-        Control("clear", "[Clear]"),
-        Control("copy", "[Copy]"),
-        Control("cut", "[Cut]"),
-        Control("paste", "[Paste]", editor.copied_line is not None),
-        Control("undo", "[Undo]", bool(editor.history.undo_stack)),
-        Control("redo", "[Redo]", bool(editor.history.redo_stack)),
+        Control("reset", "[Reset]", editable),
+        Control("clear", "[Clear]", editable),
+        Control("copy", "[Copy]", editable),
+        Control("cut", "[Cut]", editable),
+        Control("paste", "[Paste]", editable and editor.copied_line is not None),
+        Control("undo", "[Undo]", editable and bool(editor.history.undo_stack)),
+        Control("redo", "[Redo]", editable and bool(editor.history.redo_stack)),
     )
 
 

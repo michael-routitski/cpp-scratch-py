@@ -66,6 +66,15 @@ class Editor:
         end = Position(len(self.buffer.lines) - 1, len(self.buffer.lines[-1]))
         self.replace(Position(), end, text, caret=Position())
 
+    def replace_external(self, text: str) -> bool:
+        """Replace the buffer from an external file without creating undo history."""
+        if self.buffer.text == text:
+            return False
+        self.buffer = SourceBuffer(lines=text.split("\n"), caret=Position())
+        self.history = EditHistory()
+        self.revision += 1
+        return True
+
     def replace(
         self, start: Position, end: Position, text: str, caret: Position | None = None,
     ) -> None:
@@ -81,7 +90,11 @@ class Editor:
         self.history.record(Edit(start, removed, text, before, after))
         self.revision += 1
 
-    def key(self, key: Key, page_height: int) -> None:
+    def key(self, key: Key, page_height: int, editable: bool = True) -> None:
+        if not editable and key.name not in (
+            "left", "right", "home", "end", "up", "down", "page_up", "page_down",
+        ):
+            return
         caret = self.buffer.caret
         if key.name == "backspace":
             self.replace(self.buffer.previous(caret), caret, "")
