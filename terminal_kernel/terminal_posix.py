@@ -158,11 +158,15 @@ class PosixTerminal:
 
     def read_escape_shortcut(self) -> Key | None:
         value = self.read_input()
+        if value is None:
+            return Key("escape")
         if isinstance(value, int) and value in ALT_ARROW_KEYS:
             return Key(ALT_ARROW_KEYS[value])
         # Some terminals encode Alt as a second ESC before a modified CSI key.
         if value == "\x1b":
             value = self.read_input()
+            if value is None:
+                return Key("escape")
         suffix = ""
         consumed = []
         while value is not None:

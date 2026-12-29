@@ -49,6 +49,8 @@ class InputRouter:
         layout = screen.layout
         if isinstance(event, Key) and event.name == "quit":
             return Action("quit")
+        if isinstance(event, Key) and event.name == "escape":
+            return Action("restore_maximize") if screen.maximized else None
         if layout is None:
             return None
         if isinstance(event, Click):
@@ -62,6 +64,8 @@ class InputRouter:
         if event.name == "run":
             return Action("run")
         if event.name.startswith("focus_"):
+            if screen.maximized:
+                return None
             self.move_focus(event.name.removeprefix("focus_"), groups)
             return None
         if event.name in LINE_CLIPBOARD_ACTIONS:
@@ -109,7 +113,9 @@ class InputRouter:
         return None
 
     def click(self, click: Click, screen) -> Action | None:
-        for hit in screen.hits:
+        maximize_hits = tuple(hit for hit in screen.hits if hit.action and hit.action.startswith("maximize_"))
+        regular_hits = tuple(hit for hit in screen.hits if not hit.action or not hit.action.startswith("maximize_"))
+        for hit in (*maximize_hits, *regular_hits):
             if hit.rect.contains(click.row, click.column):
                 pane_was_active = self.focus in ("includes", "includes_filters")
                 self.set_focus(hit.group)

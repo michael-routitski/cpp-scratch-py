@@ -23,7 +23,6 @@ from application.screen import FrameComposer
 from application.layout import PaneSizing, minimum_split_widths
 from persistence.state import LayoutState, Persistence
 from terminal_kernel.types import Key
-
 class Application:
     def __init__(self, terminal, files, processes, state_dir: Path | None = None):
         self.terminal = terminal
@@ -58,6 +57,7 @@ class Application:
         self.run_request = None
         self.inventory_job = None
         self.mirror_run_pending = False
+        self.maximized_pane = None
     def run(self) -> None:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="cpp-scratch") as worker:
             self.inventory_job = worker.submit(
@@ -96,7 +96,6 @@ class Application:
             if action.name == "quit":
                 return
             self.dispatch(action, page.layout, worker)
-
     def control_rows(self):
         compiler, options = self.options_view.rows(self.selection)
         can_run = self.inventory_job is None and self.run_job is None
@@ -110,7 +109,6 @@ class Application:
             "mirror": self.mirror.header(self.router.focus in ("mirror", "mirror_path")),
             "save": self.export.header(),
         }
-
     def compose_screen(self):
         height, width = self.terminal.size()
         self.includes.refresh(self.editor)
@@ -118,8 +116,8 @@ class Application:
             height, width, self.editor, self.assembly, self.output, self.includes, self.export, self.mirror,
             self.control_rows(), self.router, self.run_job is not None,
             sizing=self.pane_sizing,
+            maximized=self.maximized_pane,
         )
-
     def collect_jobs(self) -> bool:
         changed = False
         if self.inventory_job is not None and self.inventory_job.done():
@@ -139,12 +137,10 @@ class Application:
             self.run_job = self.run_request = None
             changed = True
         return changed
-
     def publish_result(self, result: RunResult) -> None:
         self.result = result
         self.assembly.replace(result.assembly)
         self.output.update(result)
-
     def start_run(self, worker) -> None:
         self.persistence.save_source(self.editor.buffer.text)
         if self.inventory_job is not None or self.run_job is not None:
@@ -159,17 +155,17 @@ class Application:
         self.run_job = worker.submit(
             run_source, self.run_request, self.files, self.processes, self.cancel,
         )
-
     def start_pending_mirror_run(self, worker) -> None:
         """Start the latest mirror-triggered run once discovery and prior runs are idle."""
         if not self.mirror_run_pending or self.inventory_job is not None or self.run_job is not None:
             return
         self.mirror_run_pending = False
         self.start_run(worker)
-
     def dispatch(self, action, layout, worker) -> None:
         name = action.name
-        if name == "run":
+        if name == "restore_maximize":
+            self.maximized_pane = None
+        elif name == "run":
             self.mirror_run_pending = False
             self.start_run(worker)
         elif name == "activate":
@@ -199,9 +195,10 @@ class Application:
         elif name in ("assembly", "output"):
             pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
             pane.scroll(action.key.name, rect.width, rect.height)
-
     def resize_panes(self, action: str, layout) -> None:
         """Resize one of the two shared pane boundaries by a single terminal cell."""
+        if self.maximized_pane is not None:
+            return
         _, direction = action.split("_", 1)
         if direction in ("up", "down", "up_center", "down_min"):
             if self.router.focus in ("mirror", "mirror_path", "save", "directory"):
@@ -221,7 +218,6 @@ class Application:
             direction, total_width, minimum_left, minimum_right,
         )
         self.save_layout(layout)
-
     def save_layout(self, layout) -> None:
         horizontal, vertical = self.pane_sizing.percentages(
             layout.available_rows, layout.source.width + layout.assembly.width,
@@ -247,9 +243,13 @@ class Application:
             self.export.place_caret(action.column)
         elif action.value == "mirror_path":
             self.mirror.place_caret(action.column)
-
     def activate(self, action: str, worker) -> None:
-        if action.startswith("driver:"):
+        if action.startswith("maximize_"):
+            pane = action.removeprefix("maximize_")
+            if pane in ("source", "assembly", "output", "includes"):
+                self.maximized_pane = None if self.maximized_pane == pane else pane
+                self.router.set_focus(pane)
+        elif action.startswith("driver:"):
             self.selection.select(action.removeprefix("driver:"))
         elif action.startswith("flag:"):
             self.selection.change_option(action.removeprefix("flag:"))

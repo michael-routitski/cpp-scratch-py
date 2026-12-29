@@ -5,10 +5,9 @@ from dataclasses import dataclass
 from code_editor.view import EditorView
 from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
 from application.control_rows import ControlRow, render_controls
-from application.layout import Layout, Rect, PaneSizing, screen_layout
+from application.layout import Layout, Rect, PaneSizing, maximized_layout, screen_layout
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
-
 MENU_GROUPS = ("compiler", "options")
 SOURCE_ACTIVE_CONTROL_STYLES = {
     "run": Style.RUN_ACTIVE,
@@ -28,23 +27,25 @@ class HitRegion:
     rect: Rect
     group: str
     action: str | None = None
-
-
 @dataclass(frozen=True)
 class Screen:
     frame: TerminalFrame
     layout: Layout | None
     hits: tuple[HitRegion, ...] = ()
-
-
+    maximized: str | None = None
 class FrameComposer:
     def __init__(self):
         self.editor_view = EditorView()
-
     def compose(
         self, height, width, editor, assembly, output, includes, export, mirror,
         controls, router, running, sizing: PaneSizing | None = None,
+        maximized: str | None = None,
     ):
+        if maximized in ("source", "assembly", "output", "includes"):
+            return self.compose_maximized(
+                height, width, editor, assembly, output, includes, controls, router,
+                running, maximized,
+            )
         layout = screen_layout(
             height, width, len(editor.buffer.lines), len(assembly.lines),
             len(output.lines), len(includes.entries),
@@ -73,7 +74,66 @@ class FrameComposer:
             cursor = Cursor(layout.mirror_field, layout.mirror.column + caret)
         rows.append(shortcut_bar(width))
         return Screen(TerminalFrame(height, width, tuple(rows), cursor), layout, tuple(hits))
-
+    def compose_maximized(
+        self, height, width, editor, assembly, output, includes, controls, router,
+        running, pane,
+    ):
+        layout = maximized_layout(
+            height, width, pane, len(editor.buffer.lines), len(assembly.lines),
+            len(output.lines), len(includes.entries),
+        )
+        rows, hits = [], []
+        cursor = None
+        if pane == "source":
+            title = control_line(
+                controls["source_controls"], "source_controls", 0, width, router, hits,
+                margin=layout.source_gutter, active_styles=SOURCE_ACTIVE_CONTROL_STYLES,
+            )
+            rows.append(maximize_header(title, width, True, True))
+            error_location = output.error_location if output.error_location and editor.buffer.text == output.source else None
+            code, editor_cursor = self.editor_view.render(
+                editor, layout.source_text.width, layout.source.height, error_location,
+            )
+            rows.extend(numbered_rows(
+                code, self.editor_view.top, len(editor.buffer.lines), layout.source_gutter, True,
+            ))
+            hits.append(HitRegion(layout.source, "source"))
+            if editor_cursor is not None and router.focus == "source":
+                cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
+        elif pane == "assembly":
+            rows.append(maximize_header(simple_header(assembly.header_title(running), layout.assembly_gutter, width), width, True, True))
+            machine_code = assembly.rows(layout.assembly_text.width, layout.assembly.height)
+            rows.extend(numbered_rows(
+                machine_code, assembly.top, len(assembly.lines), layout.assembly_gutter, True,
+            ))
+            hits.append(HitRegion(layout.assembly, "assembly"))
+        elif pane == "output":
+            rows.append(maximize_header(output.header(width, focused=True, margin=layout.output_gutter), width, True, True))
+            rows.append(output.status(width, margin=layout.output_gutter, focused=True))
+            results = output.rows(layout.output_text.width, layout.output.height)
+            rows.extend(numbered_rows(
+                results, output.top, len(output.lines), layout.output_gutter, True,
+            ))
+            hits.append(HitRegion(layout.output, "output"))
+        else:
+            rows.append(maximize_header(simple_header("Includes", layout.includes_gutter, width), width, True, True))
+            filters = control_line(
+                controls["includes_filters"], "includes_filters", 1, width, router, hits,
+                margin=layout.includes_gutter,
+            )
+            rows.append(filters)
+            references = includes.rows(layout.includes_text.width, layout.includes.height, True)
+            rows.extend(numbered_rows(
+                references, includes.top, len(includes.entries), layout.includes_gutter, True,
+            ))
+            hits.extend(
+                HitRegion(Rect(layout.includes.row + index, 0, width, 1), "includes", f"include:{name}")
+                for index, name in enumerate(includes.visible_names(layout.includes.height))
+            )
+            hits.append(HitRegion(layout.includes, "includes"))
+        hits.append(HitRegion(Rect(0, width - 4, 3, 1), pane, f"maximize_{pane}"))
+        frame = TerminalFrame(height, width, tuple(rows[:height]), cursor)
+        return Screen(frame, layout, tuple(hits), pane)
     def split_panes(self, rows, hits, layout, editor, assembly, output, controls, router, running):
         source, right = layout.source, layout.assembly
         title = control_line(
@@ -81,10 +141,12 @@ class FrameComposer:
             margin=layout.source_gutter,
             active_styles=SOURCE_ACTIVE_CONTROL_STYLES,
         )
+        title = maximize_header(title, source.width, router.focus in PANE_GROUPS["source_controls"], False)
         assembly_title = resize_header(
             assembly.header_title(running) if right.width >= 20 else "Assembly",
             right.width, router.focus == "assembly", layout.assembly_gutter, "< >",
         )
+        assembly_title = maximize_header(assembly_title, right.width, router.focus == "assembly", False)
         rows.append((*title, *assembly_title))
         error_location = None
         if output.error_location is not None and editor.buffer.text == output.source:
@@ -106,9 +168,12 @@ class FrameComposer:
             HitRegion(Rect(right.row - 1, right.column, 1, 1), "assembly", "resize_ctrl_left"),
             HitRegion(Rect(right.row - 1, right.column + 2, 1, 1), "assembly", "resize_ctrl_right"),
         ))
+        hits.extend((
+            HitRegion(Rect(source.row - 1, source.column + source.width - 4, 3, 1), "source", "maximize_source"),
+            HitRegion(Rect(right.row - 1, right.column + right.width - 4, 3, 1), "assembly", "maximize_assembly"),
+        ))
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
-
     def lower_panes(self, rows, hits, layout, output, includes, controls, router):
         left, right = layout.output, layout.includes
         output_focused = router.focus == "output"
@@ -117,6 +182,8 @@ class FrameComposer:
         includes_title = resize_header(
             "Includes", right.width, includes_focused, layout.includes_gutter, "^ v",
         )
+        output_title = maximize_header(output_title, left.width, output_focused, False)
+        includes_title = maximize_header(includes_title, right.width, includes_focused, False)
         filters = control_line(
             controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
             column=right.column, margin=layout.includes_gutter,
@@ -143,8 +210,11 @@ class FrameComposer:
             HitRegion(Rect(right.row - 2, right.column, 1, 1), "includes", "resize_ctrl_up"),
             HitRegion(Rect(right.row - 2, right.column + 2, 1, 1), "includes", "resize_ctrl_down"),
         ))
+        hits.extend((
+            HitRegion(Rect(left.row - 2, left.column + left.width - 4, 3, 1), "output", "maximize_output"),
+            HitRegion(Rect(right.row - 2, right.column + right.width - 4, 3, 1), "includes", "maximize_includes"),
+        ))
         hits.append(HitRegion(right, "includes"))
-
     def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
         left, right = layout.mirror, layout.export
         rows.append((
@@ -163,15 +233,12 @@ class FrameComposer:
         hits.append(HitRegion(left, "mirror_path"))
         hits.append(HitRegion(right, "directory"))
 
-
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
     style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
     for number, row in enumerate(rows, top + 1):
         label = f" {number:>{width - 2}} " if number <= count else ""
         gutter = fit_row((Span(label, style),), width, fill=style)
         yield (*gutter, *row)
-
-
 def resize_header(title: str, width: int, focused: bool, margin: int, buttons: str):
     """Render two bold one-cell resize controls over a pane's line-number gutter."""
     header_style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
@@ -186,8 +253,14 @@ def resize_header(title: str, width: int, focused: bool, margin: int, buttons: s
         width,
         fill=header_style,
     )
-
-
+def simple_header(title: str, margin: int, width: int):
+    style = Style.HEADER_ACTIVE
+    return fit_row((Span(" " * margin, style), Span(title, style)), width, fill=style)
+def maximize_header(row, width: int, focused: bool, maximized: bool):
+    """Overlay the right-aligned maximize toggle without shifting pane controls."""
+    style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+    button = "[X]" if maximized else "[M]"
+    return (*fit_row(row, max(0, width - 4)), Span(button, style), Span(" ", style))
 def shortcut_bar(width: int):
     return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.STATUS_BAR),)
 
@@ -212,9 +285,8 @@ def control_line(
         for control in controls
     )
     return (Span(" " * margin, style), *spans) if margin else spans
-
-
 def resize_notice(height: int, width: int) -> Screen:
     notice = f"Resize terminal to at least {MIN_TERMINAL_WIDTH} x {MIN_TERMINAL_HEIGHT}  (F10 quits)"
     rows = (fit_row((Span(notice),), width),)
-    return Screen(TerminalFrame(height, width, rows[:height] + (fit_row((), width),) * max(0, height - 1)), None)
+    frame = TerminalFrame(height, width, rows[:height] + (fit_row((), width),) * max(0, height - 1))
+    return Screen(frame, None)

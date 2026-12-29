@@ -189,5 +189,38 @@ def screen_layout(
     )
 
 
+def maximized_layout(
+    height: int,
+    width: int,
+    pane: str,
+    source_lines: int = 1,
+    assembly_lines: int = 0,
+    output_lines: int = 0,
+    includes_lines: int = 0,
+) -> Layout:
+    """Build a transient layout containing only the requested pane.
+
+    Maximization deliberately does not alter ``PaneSizing``.  The regular
+    layout can therefore be reconstructed unchanged as soon as the mode ends.
+    """
+    zero = Rect(0, 0, 0, 0)
+    body_row = 2 if pane in ("output", "includes") else 1
+    body = Rect(body_row, 0, width, max(0, height - body_row))
+    source = body if pane == "source" else zero
+    assembly = body if pane == "assembly" else zero
+    output = body if pane == "output" else zero
+    includes = body if pane == "includes" else zero
+
+    def selected_gutter(line_count: int) -> int:
+        return gutter_width(line_count, width) if pane in ("source", "assembly", "output", "includes") else 0
+
+    return Layout(
+        source, assembly, output, includes,
+        0, 0, 0, 0, zero, zero,
+        selected_gutter(source_lines), selected_gutter(assembly_lines),
+        selected_gutter(output_lines), selected_gutter(includes_lines),
+    )
+
+
 def gutter_width(line_count: int, pane_width: int) -> int:
     return min(pane_width - 1, max(MIN_LINE_NUMBER_DIGITS, len(str(line_count))) + 2)

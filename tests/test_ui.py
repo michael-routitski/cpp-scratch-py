@@ -156,7 +156,8 @@ class ScreenTests(unittest.TestCase):
         app.router.selected["source_controls"] = "clear"
         page = app.compose_screen()
         self.assertIn(Span("Source ", Style.HEADER_ACTIVE), page.frame.rows[2])
-        self.assertIn(Span("<Clear>", Style.CLEAR_ACTIVE), page.frame.rows[2])
+        self.assertTrue(any(span.style == Style.CLEAR_ACTIVE for span in page.frame.rows[2]))
+        self.assertIn("[M]", "".join(span.text for span in page.frame.rows[2]))
 
         app.router.focus = "directory"
         page = app.compose_screen()
