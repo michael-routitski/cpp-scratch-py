@@ -121,6 +121,10 @@ class InputRouter:
                             direction += "_center"
                         elif click.double and direction.endswith("right"):
                             direction += "_max"
+                        elif click.double and direction.endswith("up"):
+                            direction += "_center"
+                        elif click.double and direction.endswith("down"):
+                            direction += "_min"
                         return Action("resize", direction)
                     if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
                         return Action("select_include", hit.action.removeprefix("include:"))

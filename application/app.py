@@ -203,7 +203,7 @@ class Application:
     def resize_panes(self, action: str, layout) -> None:
         """Resize one of the two shared pane boundaries by a single terminal cell."""
         _, direction = action.split("_", 1)
-        if direction in ("up", "down"):
+        if direction in ("up", "down", "up_center", "down_min"):
             if self.router.focus in ("mirror", "mirror_path", "save", "directory"):
                 return
             self.pane_sizing.resize_vertical(direction, layout.available_rows)

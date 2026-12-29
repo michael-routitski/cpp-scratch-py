@@ -90,12 +90,20 @@ class PaneSizing:
         return horizontal, vertical
 
     def resize_vertical(self, direction: str, available_rows: int) -> None:
+        minimum_upper = 1 + MIN_PANE_CONTENT_LINES
+        maximum_upper = available_rows - MIN_OUTPUT_HEIGHT
+        if direction == "up_center":
+            self.upper_rows = max(minimum_upper, min(maximum_upper, available_rows // 2))
+            self.upper_percent = self.upper_rows / available_rows
+            return
+        if direction == "down_min":
+            self.upper_rows = maximum_upper
+            self.upper_percent = self.upper_rows / available_rows
+            return
         if self.upper_percent is not None:
             current = round(available_rows * self.upper_percent)
         else:
             current = self.upper_rows if self.upper_rows is not None else available_rows - max(MIN_OUTPUT_HEIGHT, available_rows // 3)
-        minimum_upper = 1 + MIN_PANE_CONTENT_LINES
-        maximum_upper = available_rows - MIN_OUTPUT_HEIGHT
         delta = -1 if direction == "up" else 1
         self.upper_rows = max(minimum_upper, min(maximum_upper, current + delta))
         self.upper_percent = self.upper_rows / available_rows

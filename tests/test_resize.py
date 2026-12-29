@@ -126,6 +126,27 @@ class ResizeInputTests(unittest.TestCase):
         )[1]
         self.assertEqual(page.layout.assembly.width, minimum_right)
 
+    def test_vertical_double_clicks_center_or_minimize_middle_panes(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        page = app.compose_screen()
+
+        up = next(hit for hit in page.hits if hit.action == "resize_ctrl_up")
+        action = app.router.route(Click(up.rect.row, up.rect.column, double=True), {}, page)
+        self.assertEqual(action.value, "ctrl_up_center")
+        app.dispatch(action, page.layout, Mock())
+        centered_page = app.compose_screen()
+        centered = centered_page.layout
+        self.assertEqual(centered.source.height + 1, centered.available_rows // 2)
+
+        down = next(hit for hit in centered_page.hits if hit.action == "resize_ctrl_down")
+        action = app.router.route(Click(down.rect.row, down.rect.column, double=True), {}, centered_page)
+        self.assertEqual(action.value, "ctrl_down_min")
+        app.dispatch(action, centered, Mock())
+        minimized = app.compose_screen().layout
+        self.assertEqual((minimized.output.height, minimized.includes.height), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
