@@ -68,18 +68,46 @@ class PaneSizing:
 
     upper_rows: int | None = None
     left_width: int | None = None
+    upper_percent: float | None = None
+    left_percent: float | None = None
+
+    def load_percentages(self, horizontal: float, vertical: float) -> None:
+        self.upper_rows = self.left_width = None
+        self.upper_percent = horizontal
+        self.left_percent = vertical
+
+    def percentages(self, available_rows: int, width: int) -> tuple[float, float]:
+        horizontal = self.upper_percent
+        vertical = self.left_percent
+        if horizontal is None:
+            rows = self.upper_rows if self.upper_rows is not None else (
+                available_rows - max(MIN_OUTPUT_HEIGHT, available_rows // 3)
+            )
+            horizontal = rows / available_rows
+        if vertical is None:
+            columns = self.left_width if self.left_width is not None else width * SOURCE_WIDTH_PERCENT // 100
+            vertical = columns / width
+        return horizontal, vertical
 
     def resize_vertical(self, direction: str, available_rows: int) -> None:
-        current = self.upper_rows if self.upper_rows is not None else available_rows - max(MIN_OUTPUT_HEIGHT, available_rows // 3)
+        if self.upper_percent is not None:
+            current = round(available_rows * self.upper_percent)
+        else:
+            current = self.upper_rows if self.upper_rows is not None else available_rows - max(MIN_OUTPUT_HEIGHT, available_rows // 3)
         minimum_upper = 1 + MIN_PANE_CONTENT_LINES
         maximum_upper = available_rows - MIN_OUTPUT_HEIGHT
         delta = -1 if direction == "up" else 1
         self.upper_rows = max(minimum_upper, min(maximum_upper, current + delta))
+        self.upper_percent = self.upper_rows / available_rows
 
     def resize_horizontal(self, direction: str, width: int, minimum_left: int, minimum_right: int) -> None:
-        current = self.left_width if self.left_width is not None else width * SOURCE_WIDTH_PERCENT // 100
+        if self.left_percent is not None:
+            current = round(width * self.left_percent)
+        else:
+            current = self.left_width if self.left_width is not None else width * SOURCE_WIDTH_PERCENT // 100
         delta = -1 if direction == "left" else 1
         self.left_width = max(minimum_left, min(width - minimum_right, current + delta))
+        self.left_percent = self.left_width / width
 
 
 def minimum_pane_width(line_count: int) -> int:
@@ -111,14 +139,20 @@ def screen_layout(
     available = height - 5
     output_height = max(MIN_OUTPUT_HEIGHT, available // 3)
     split_height = available - output_height
-    if sizing is not None and sizing.upper_rows is not None:
+    if sizing is not None and sizing.upper_percent is not None:
+        split_height = round(available * sizing.upper_percent)
+        split_height = max(2, min(available - MIN_OUTPUT_HEIGHT, split_height))
+        output_height = available - split_height
+    elif sizing is not None and sizing.upper_rows is not None:
         split_height = max(2, min(available - MIN_OUTPUT_HEIGHT, sizing.upper_rows))
         output_height = available - split_height
     minimum_left, minimum_right = minimum_split_widths(
         source_lines, assembly_lines, output_lines, includes_lines,
     )
     source_width = width * SOURCE_WIDTH_PERCENT // 100
-    if sizing is not None and sizing.left_width is not None:
+    if sizing is not None and sizing.left_percent is not None:
+        source_width = round(width * sizing.left_percent)
+    elif sizing is not None and sizing.left_width is not None:
         source_width = sizing.left_width
     source_width = max(minimum_left, min(width - minimum_right, source_width))
     assembly_width = width - source_width

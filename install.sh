@@ -32,7 +32,7 @@ check_destinations() {
 stage_runtime() {
     mkdir -- "$work_dir/app"
     cp -- "$source_dir/main.py" "$work_dir/app/"
-    for package in application asm_display code_editor compiler config export file_kernel includes_display mirror options_display result_display terminal_kernel; do
+    for package in application asm_display code_editor compiler config export file_kernel includes_display mirror options_display persistence result_display terminal_kernel; do
         mkdir -- "$work_dir/app/$package"
         cp -- "$source_dir/$package/"*.py "$work_dir/app/$package/"
     done
@@ -60,6 +60,11 @@ cleanup() {
 publish_installation() {
     if [ -d "$app_dir" ]; then
         mv -T -- "$app_dir" "$work_dir/previous"
+        for state_file in .cpp-scratch-layout.txt .cpp-scratch-source.cpp; do
+            if [ -f "$work_dir/previous/$state_file" ]; then
+                cp -- "$work_dir/previous/$state_file" "$work_dir/app/$state_file"
+            fi
+        done
     fi
     mv -T -- "$work_dir/app" "$app_dir"
     if ! mv -fT -- "$work_dir/scpp" "$launcher"; then

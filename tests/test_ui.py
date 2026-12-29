@@ -147,7 +147,7 @@ class ScreenTests(unittest.TestCase):
         self.assertNotIn("|", "".join(span.text for span in header))
         self.assertIn(Span("Assembly", Style.HEADER_INACTIVE), header)
         self.assertIn(Span("Output", Style.HEADER_INACTIVE), rows[page.layout.output.row - 2])
-        self.assertIn(Span("Save/Export ", Style.HEADER_INACTIVE), rows[page.layout.export_header])
+        self.assertIn(Span("Export ", Style.HEADER_INACTIVE), rows[page.layout.export_header])
         self.assertEqual(rows[-2][0], Span(" > ", Style.GUTTER_INACTIVE))
         self.assertTrue(rows[-1][0].text.startswith("F5 Run | Alt+Arrows Focus"))
         self.assertTrue(any(hit.action == "run" for hit in page.hits))
@@ -161,7 +161,7 @@ class ScreenTests(unittest.TestCase):
         app.router.focus = "directory"
         page = app.compose_screen()
         self.assertIn(Span(" > ", Style.GUTTER_ACTIVE), page.frame.rows[-2])
-        self.assertIn(Span("Save/Export ", Style.HEADER_ACTIVE), page.frame.rows[page.layout.export_header])
+        self.assertIn(Span("Export ", Style.HEADER_ACTIVE), page.frame.rows[page.layout.export_header])
         self.assertEqual(page.frame.cursor, Cursor(page.layout.export_field, page.layout.export.column + 3))
 
     def test_tab_edits_source_and_modified_tab_changes_focus(self):

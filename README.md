@@ -49,7 +49,7 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Scroll Assembly, Output, or Includes | Arrows, Page Up / Page Down, Home / End |
 | Switch between the Includes list and its category buttons | Tab |
 | Insert the selected include | Enter / Space in the Includes list |
-| Export Markdown or save the source as C++ | Focus Save/Export, choose **Export MD** or **Save CPP**, then Enter |
+| Export Markdown or save the source as C++ | Focus Export, choose **Complete - md** or **Source - cpp**, then Enter |
 | Connect or disconnect a mirrored C++ file | Enter in the Mirror path field, or the Connect/Disconnect buttons |
 | Quit | F10 or Ctrl+C |
 
@@ -75,4 +75,4 @@ Dimmed text at the top or bottom of a pane indicates that more lines are availab
 
 The scratchpad compiles with C++17, generates assembly with the same options, then runs the executable with EOF on stdin. It uses a two-second timeout per version probe, 15 seconds per compiler stage, and five seconds for execution. The run command is displayed with its original temporary paths, which are cleaned up after the run.
 
-Enter a directory or exact `.md`/`.cpp` path in the Save/Export field. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. **Export MD** creates `cpp-scratch_yyMMdd-hhmmss.md` in a directory (or writes the exact `.md` path); **Save CPP** creates `cpp-scratch_yyMMdd-hhmmss.cpp` in a directory (or writes the exact `.cpp` path). Markdown contains the full command, current editor text, assembly, and output or errors; CPP contains only the Source buffer. Saving within the same second to the same directory preserves the earlier file.
+Enter a directory or exact `.md`/`.cpp` path in the Export field. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. **Complete - md** creates `cpp-scratch_yyMMdd-hhmmss.md` in a directory (or writes the exact `.md` path); **Source - cpp** creates `cpp-scratch_yyMMdd-hhmmss.cpp` in a directory (or writes the exact `.cpp` path). Markdown contains the full command, current editor text, assembly, and output or errors; CPP contains only the Source buffer. Saving within the same second to the same directory preserves the earlier file.

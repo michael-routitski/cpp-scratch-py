@@ -45,6 +45,10 @@ class PosixFiles:
     def write_source(self, path: Path, text: str) -> None:
         path.write_text(text, encoding="utf-8", newline="")
 
+    def write_text(self, path: Path, text: str) -> None:
+        """Overwrite a complete UTF-8 state file through the filesystem boundary."""
+        path.write_text(text, encoding="utf-8", newline="")
+
     def read_bounded(self, path: Path, limit: int) -> tuple[bytes, bool]:
         with path.open("rb") as stream:
             data = stream.read(limit + 1)

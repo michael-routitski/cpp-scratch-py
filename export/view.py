@@ -5,11 +5,11 @@ from application.control_rows import ControlRow
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Span, Style
 
-EXPORT_MD = Control("export_md", "[Export MD]")
-SAVE_CPP = Control("save_cpp", "[Save CPP]")
+EXPORT_MD = Control("export_md", "[Complete - md]")
+SAVE_CPP = Control("save_cpp", "[Source - cpp]")
 # Compatibility alias for callers that treated the former Save button as Export MD.
 SAVE = EXPORT_MD
-EXPORT_HEADER = "Save/Export "
+EXPORT_HEADER = "Export "
 
 
 class ExportView:

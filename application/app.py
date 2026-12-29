@@ -1,7 +1,7 @@
 """Coordinate terminal input, background compiler jobs, pane state, and export."""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from pathlib import Path
 from threading import Event
 
 from asm_display.buffer import AssemblyBuffer
@@ -22,16 +22,23 @@ from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
 from application.screen import FrameComposer
 from application.layout import PaneSizing, minimum_split_widths
+from persistence.state import LayoutState, Persistence
 from terminal_kernel.types import Key
 
 
 class Application:
-    def __init__(self, terminal, files, processes):
+    def __init__(self, terminal, files, processes, state_dir: Path | None = None):
         self.terminal = terminal
         self.files = files
         self.processes = processes
         self.cwd = files.current_directory()
+        self.persistence = Persistence(
+            files, state_dir if state_dir is not None else Path(__file__).resolve().parents[1],
+        )
         self.editor = Editor.new_scratchpad()
+        saved_source = self.persistence.load_source()
+        if saved_source is not None:
+            self.editor.replace_external(saved_source)
         self.selection = CompilerSelection()
         self.options_view = OptionsView()
         self.assembly = AssemblyBuffer()
@@ -41,6 +48,11 @@ class Application:
         self.mirror = MirrorView()
         self.router = InputRouter()
         self.pane_sizing = PaneSizing()
+        saved_layout = self.persistence.load_layout()
+        if saved_layout is not None:
+            self.pane_sizing.load_percentages(
+                saved_layout.horizontal_percent, saved_layout.vertical_percent,
+            )
         self.composer = FrameComposer()
         self.cancel = Event()
         self.result = None
@@ -138,6 +150,7 @@ class Application:
         self.output.update(result)
 
     def start_run(self, worker) -> None:
+        self.persistence.save_source(self.editor.buffer.text)
         if self.inventory_job is not None or self.run_job is not None:
             return
         source = self.editor.buffer.text
@@ -198,6 +211,7 @@ class Application:
             if self.router.focus in ("mirror", "mirror_path", "save", "directory"):
                 return
             self.pane_sizing.resize_vertical(direction, layout.available_rows)
+            self.save_layout(layout)
             return
         if self.router.focus in ("compiler", "options"):
             return
@@ -208,6 +222,13 @@ class Application:
         self.pane_sizing.resize_horizontal(
             direction, layout.source.width + layout.assembly.width, minimum_left, minimum_right,
         )
+        self.save_layout(layout)
+
+    def save_layout(self, layout) -> None:
+        horizontal, vertical = self.pane_sizing.percentages(
+            layout.available_rows, layout.source.width + layout.assembly.width,
+        )
+        self.persistence.save_layout(LayoutState(horizontal, vertical))
 
     def scroll_lines(self, pane: str, lines: int, layout) -> None:
         if pane == "source":
