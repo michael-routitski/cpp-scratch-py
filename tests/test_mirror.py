@@ -79,6 +79,15 @@ class MirrorApplicationTests(unittest.TestCase):
         app.dispatch(Action("includes", key=Key("enter")), app.compose_screen().layout, Mock())
         self.assertNotIn("#include <cstdio>", app.editor.buffer.text)
 
+    def test_mirror_change_queues_the_same_run_entry_point(self):
+        app = self.make_application()
+        app.mirror_run_pending = True
+        worker = Mock()
+        app.start_run = Mock()
+        app.start_pending_mirror_run(worker)
+        app.start_run.assert_called_once_with(worker)
+        self.assertFalse(app.mirror_run_pending)
+
 
 if __name__ == "__main__":
     unittest.main()

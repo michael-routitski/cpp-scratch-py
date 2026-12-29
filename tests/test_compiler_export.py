@@ -14,8 +14,11 @@ from compiler.options import CompilerSelection
 from compiler.process_posix import PosixProcesses, ProcessResult
 from compiler.run import run_source
 from export.markdown import ExportSnapshot
-from export.save import save_snapshot
+from export.save import save_cpp, save_snapshot
 from file_kernel.file_posix import PosixFiles
+from result_display.buffer import status_strip
+from result_display.buffer import ResultBuffer
+from config.settings import Style
 
 
 class SimulatedFiles:
@@ -109,6 +112,44 @@ class ExportTests(unittest.TestCase):
             self.assertIsNone(collision.path)
             self.assertEqual(saved.path.read_text(), original)
             self.assertEqual(list(saved.path.parent.iterdir()), [saved.path])
+
+    def test_export_accepts_exact_paths_and_save_cpp_writes_only_source(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            exact_md = base / "chosen.md"
+            exact_cpp = base / "chosen.cpp"
+            started = datetime(2026, 12, 27, 14, 35, 7)
+            md = save_snapshot(ExportSnapshot("source", None), "  chosen.md  ", base, started, PosixFiles())
+            cpp = save_cpp("int main() {}\n", " chosen.cpp ", base, started, PosixFiles())
+            self.assertEqual(md.path, exact_md)
+            self.assertEqual(cpp.path, exact_cpp)
+            self.assertEqual(exact_cpp.read_text(), "int main() {}\n")
+
+    def test_cpp_directory_export_generates_cpp_filename(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            started = datetime(2026, 12, 27, 14, 35, 7)
+            saved = save_cpp("source", ".", base, started, PosixFiles())
+            self.assertEqual(saved.path, base / "cpp-scratch_261227-143507.cpp")
+
+
+class OutputStatusTests(unittest.TestCase):
+    def test_status_strip_classifies_success_warning_build_and_runtime_failure(self):
+        success = RunResult("", "", True, "Execution")
+        warning = RunResult("", "", True, "Execution", output=("warning: unused",))
+        build = RunResult("", "", False, "Build", exit_code=1)
+        runtime = RunResult("", "", False, "Execution", exit_code=7, program_executed=True)
+        self.assertEqual(status_strip(success), ("SUCCESS", Style.STATUS_SUCCESS))
+        self.assertEqual(status_strip(warning), ("BUILD WARNINGS", Style.STATUS_WARNING))
+        self.assertEqual(status_strip(build), ("BUILD FAILED", Style.STATUS_ERROR))
+        self.assertEqual(status_strip(runtime), ("ERROR (code 7)", Style.STATUS_ERROR))
+
+    def test_status_row_fills_the_entire_output_width(self):
+        buffer = ResultBuffer()
+        buffer.update(RunResult("", "", False, "Execution", exit_code=3, program_executed=True))
+        row = buffer.status(24, margin=3)
+        self.assertEqual(sum(len(span.text) for span in row), 24)
+        self.assertTrue(all(span.style == Style.STATUS_ERROR for span in row))
 
 
 if __name__ == "__main__":

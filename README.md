@@ -47,7 +47,7 @@ Hold Shift while using the arrow keys to select source text, including selection
 | Scroll Assembly, Output, or Includes | Arrows, Page Up / Page Down, Home / End |
 | Switch between the Includes list and its category buttons | Tab |
 | Insert the selected include | Enter / Space in the Includes list |
-| Save from the export directory field | Enter |
+| Export Markdown or save the source as C++ | Focus Save/Export, choose **Export MD** or **Save CPP**, then Enter |
 | Connect or disconnect a mirrored C++ file | Enter in the Mirror path field, or the Connect/Disconnect buttons |
 | Quit | F10 or Ctrl+C |
 
@@ -57,7 +57,7 @@ Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source
 
 Shift+Alt+Up/Down or Shift+Ctrl+Up/Down moves the shared boundary between the upper and middle rows. Shift+Alt+Left/Right or Shift+Ctrl+Left/Right moves the shared center boundary across all three rows. The `<` and `>` buttons in the Assembly header resize the center boundary; the `^` and `v` buttons in the Includes header resize the horizontal boundary. The footer panes cannot be resized vertically; each pane is clamped to a header plus one content line and a gutter plus eight content columns.
 
-Enter a C++ path in the Mirror field and activate **Connect** to load it into Source and watch for saved changes. While connected, Source is scrollable but read-only and only **Run** remains enabled. Activate **Disconnect** to clear the path and restore editing.
+Enter a C++ path in the Mirror field and activate **Connect** to load it into Source and watch for saved changes. Each detected save updates Source and automatically runs it. While connected, Source is scrollable but read-only and only **Run** remains enabled. Activate **Disconnect** to clear the path and restore editing.
 
 Includes lists common C++17 and POSIX headers from `config/includes.csv`. Choose a category to filter and choose it again to clear the filter. Click a header or press Enter on it to insert it into Source. Headers already in the source are hidden. Ctrl+Z undoes insertion from either Includes or Source.
 
@@ -73,4 +73,4 @@ Dimmed text at the top or bottom of a pane indicates that more lines are availab
 
 The scratchpad compiles with C++17, generates assembly with the same options, then runs the executable with EOF on stdin. It uses a two-second timeout per version probe, 15 seconds per compiler stage, and five seconds for execution. The run command is displayed with its original temporary paths, which are cleaned up after the run.
 
-Enter an existing directory in the footer and activate **Save**. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. Each `cpp-scratch_yyMMdd-hhmmss.md` contains the full command, current editor text, assembly, and output or errors. Saving within the same second to the same directory preserves the earlier file.
+Enter a directory or exact `.md`/`.cpp` path in the Save/Export field. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. **Export MD** creates `cpp-scratch_yyMMdd-hhmmss.md` in a directory (or writes the exact `.md` path); **Save CPP** creates `cpp-scratch_yyMMdd-hhmmss.cpp` in a directory (or writes the exact `.cpp` path). Markdown contains the full command, current editor text, assembly, and output or errors; CPP contains only the Source buffer. Saving within the same second to the same directory preserves the earlier file.

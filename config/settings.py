@@ -27,7 +27,7 @@ MAX_INCLUDE_DESCRIPTION = 32
 SHORTCUTS = (
     "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
     "Shift+Alt/Ctrl+Arrows Resize | "
-    "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Save path | "
+    "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Export/Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
 COMPILER_FAMILIES = ("gcc", "clang")
@@ -46,6 +46,7 @@ MEBIBYTE = 1024 * 1024
 OUTPUT_LIMIT = OUTPUT_LIMIT_MIB * MEBIBYTE
 ASSEMBLY_LIMIT = ASSEMBLY_LIMIT_MIB * MEBIBYTE
 EXPORT_FILENAME_FORMAT = "cpp-scratch_%y%m%d-%H%M%S.md"
+CPP_EXPORT_FILENAME_FORMAT = "cpp-scratch_%y%m%d-%H%M%S.cpp"
 
 
 def get_source_template() -> str:
@@ -92,6 +93,9 @@ class Style(Enum):
     OVERFLOW_STRONG = auto()
     SUCCESS = auto()
     ERROR = auto()
+    STATUS_SUCCESS = auto()
+    STATUS_ERROR = auto()
+    STATUS_WARNING = auto()
     DIRECTIVE = auto()
     PARENTHESIS = auto()
     BRACE = auto()
@@ -120,6 +124,8 @@ class Color(Enum):
     GREEN = (2, 2, 2)
     RED = (1, 1, 1)
     ERROR_BACKGROUND = (52, 1, 1)
+    SUCCESS_BACKGROUND = (28, 2, 2)
+    WARNING_BACKGROUND = (208, 3, 3)
     MAGENTA = (5, 5, 5)
     CYAN = (6, 6, 6)
     YELLOW = (3, 3, 3)
@@ -166,4 +172,7 @@ APPEARANCES = {
     Style.SELECTION: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
+    Style.STATUS_SUCCESS: Appearance(Color.WHITE, Color.SUCCESS_BACKGROUND, bold=True),
+    Style.STATUS_ERROR: Appearance(Color.WHITE, Color.ERROR_BACKGROUND, bold=True),
+    Style.STATUS_WARNING: Appearance(Color.WHITE, Color.WARNING_BACKGROUND, bold=True),
 }

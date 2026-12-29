@@ -44,6 +44,9 @@ class RunResult:
     stage: str
     assembly: tuple[str, ...] = ()
     output: tuple[str, ...] = ()
+    exit_code: int | None = None
+    program_executed: bool = False
+    build_warnings: bool = False
 
 
 def text_lines(text: str) -> tuple[str, ...]:

@@ -13,8 +13,8 @@ from compiler.options import CompilerSelection
 from compiler.run import run_source
 from application.control_rows import ControlRow
 from export.markdown import ExportSnapshot
-from export.save import save_snapshot
-from export.view import SAVE, ExportView
+from export.save import save_cpp, save_snapshot
+from export.view import ExportView
 from application.input_router import InputRouter
 from includes_display.view import IncludesView
 from mirror.view import MirrorView
@@ -47,6 +47,7 @@ class Application:
         self.run_job = None
         self.run_request = None
         self.inventory_job = None
+        self.mirror_run_pending = False
 
     def run(self) -> None:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="cpp-scratch") as worker:
@@ -66,6 +67,9 @@ class Application:
             mirror_changed = self.mirror.poll(self.files, self.editor)
             if mirror_changed:
                 self.composer.editor_view.resume_caret_tracking()
+                if not self.mirror.feedback:
+                    self.mirror_run_pending = True
+            self.start_pending_mirror_run(worker)
             if dirty or jobs_changed or mirror_changed:
                 page = self.compose_screen()
                 self.terminal.present(page.frame)
@@ -78,7 +82,6 @@ class Application:
                 self.export.feedback = ""
                 self.mirror.feedback = "" if not self.mirror.connected else self.mirror.feedback
             groups = {name: row.controls for name, row in self.control_rows().items()}
-            groups["save"] = (SAVE,)
             action = self.router.route(event, groups, page)
             if action is None:
                 continue
@@ -97,6 +100,7 @@ class Application:
             ),
             "includes_filters": self.includes.filters(),
             "mirror": self.mirror.header(self.router.focus in ("mirror", "mirror_path")),
+            "save": self.export.header(),
         }
 
     def compose_screen(self):
@@ -147,9 +151,17 @@ class Application:
             run_source, self.run_request, self.files, self.processes, self.cancel,
         )
 
+    def start_pending_mirror_run(self, worker) -> None:
+        """Start the latest mirror-triggered run once discovery and prior runs are idle."""
+        if not self.mirror_run_pending or self.inventory_job is not None or self.run_job is not None:
+            return
+        self.mirror_run_pending = False
+        self.start_run(worker)
+
     def dispatch(self, action, layout, worker) -> None:
         name = action.name
         if name == "run":
+            self.mirror_run_pending = False
             self.start_run(worker)
         elif name == "activate":
             self.activate(action.value, worker)
@@ -248,15 +260,20 @@ class Application:
             if not self.mirror.connected:
                 self.editor.paste_selection()
         elif action == "run":
+            self.mirror_run_pending = False
             self.start_run(worker)
-        elif action == "save":
+        elif action in ("save", "export_md"):
             started = datetime.now()
             snapshot = ExportSnapshot(self.editor.buffer.text, self.result)
             result = save_snapshot(snapshot, self.export.directory, self.cwd, started, self.files)
+            self.export.feedback = result.message
+        elif action == "save_cpp":
+            result = save_cpp(self.editor.buffer.text, self.export.directory, self.cwd, datetime.now(), self.files)
             self.export.feedback = result.message
         elif action == "connect":
             if self.mirror.connect(self.files, self.cwd, self.editor):
                 self.composer.editor_view.resume_caret_tracking()
         elif action == "disconnect":
             self.mirror.disconnect()
+            self.mirror_run_pending = False
             self.composer.editor_view.resume_caret_tracking()

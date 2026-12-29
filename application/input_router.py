@@ -75,7 +75,7 @@ class InputRouter:
         if self.focus in groups:
             return self.control_key(event, groups[self.focus])
         if self.focus == "directory" and event.name == "enter":
-            return Action("activate", "save")
+            return Action("activate", "export_md")
         if self.focus == "mirror_path" and event.name == "enter":
             return Action("activate", "connect")
         return Action(self.focus, key=event)

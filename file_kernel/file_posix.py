@@ -70,6 +70,13 @@ class PosixFiles:
             raise ValueError(f"Not a file: {path}")
         return path
 
+    def resolve_path(self, text: str, base: Path) -> Path:
+        """Resolve a user-supplied output path without requiring the file to exist."""
+        if not text:
+            raise ValueError("Enter an export directory or filename")
+        path = Path(text).expanduser()
+        return (base / path).resolve()
+
     def read_text(self, path: Path) -> str:
         return path.read_text(encoding="utf-8")
 
