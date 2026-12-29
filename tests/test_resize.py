@@ -46,6 +46,15 @@ class ResizeInputTests(unittest.TestCase):
                     window.get_wch.side_effect = list(f"\x1b[1;{modifier}{suffix}")
                     self.assertEqual(terminal.poll(), Key(f"{action}_{direction}"))
 
+    def test_modified_arrow_parser_accepts_extra_terminal_parameters_and_alt_escape_prefix(self):
+        window = Mock()
+        terminal = PosixTerminal(window, {})
+        window.get_wch.side_effect = list("\x1b\x1b[1;4;1C")
+        self.assertEqual(terminal.poll(), Key("resize_alt_right"))
+
+        window.get_wch.side_effect = list("\x1b[1;6:1D")
+        self.assertEqual(terminal.poll(), Key("resize_ctrl_left"))
+
     def test_bottom_panes_ignore_vertical_resize_and_horizontal_resize_is_shared(self):
         terminal = Mock()
         terminal.size.return_value = (24, 120)
