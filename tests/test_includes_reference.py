@@ -73,6 +73,8 @@ class IncludePickerTests(unittest.TestCase):
         self.assertTrue(all(len(entry.description) <= MAX_INCLUDE_DESCRIPTION for entry in references))
         self.app.compose_screen()
         self.assertFalse({"cstdint", "iostream"} & {entry.name for entry in self.app.includes.entries})
+        names = [entry.name for entry in self.app.includes.entries]
+        self.assertEqual(names, sorted(names))
 
         self.click("category:STL")
         self.app.compose_screen()

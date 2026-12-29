@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from application.app import Application
 from compiler.models import CompilerDriver, CompilerInventory
-from config.settings import APPEARANCES, Style
+from config.settings import APPEARANCES, OVERFLOW_DIM_SOFT, OVERFLOW_DIM_STRONG, Style
 from pathlib import Path
 from terminal_kernel.types import Key, Span
 from application.viewport import fade_overflow
@@ -57,18 +57,21 @@ class OverflowTests(unittest.TestCase):
         self.assertEqual(fade_overflow(rows, 0, 4), rows)
         self.assertEqual(
             fade_overflow(rows, 0, 9),
-            (*rows[:2], (Span("2", Style.OVERFLOW_SOFT),), (Span("3", Style.OVERFLOW_STRONG),)),
+            (*rows[:2], (Span("2", Style.DIRECTIVE, OVERFLOW_DIM_SOFT),),
+             (Span("3", Style.DIRECTIVE, OVERFLOW_DIM_STRONG),)),
         )
         self.assertEqual(
             fade_overflow(rows, 5, 9),
-            ((Span("0", Style.OVERFLOW_STRONG),), (Span("1", Style.OVERFLOW_SOFT),), *rows[2:]),
+            ((Span("0", Style.DIRECTIVE, OVERFLOW_DIM_STRONG),),
+             (Span("1", Style.DIRECTIVE, OVERFLOW_DIM_SOFT),), *rows[2:]),
         )
 
     def test_stronger_fade_wins_when_two_edges_overlap(self):
         rows = tuple((Span(str(row)),) for row in range(2))
         self.assertEqual(
             fade_overflow(rows, 1, 4),
-            ((Span("0", Style.OVERFLOW_STRONG),), (Span("1", Style.OVERFLOW_STRONG),)),
+            ((Span("0", Style.NORMAL, OVERFLOW_DIM_STRONG),),
+             (Span("1", Style.NORMAL, OVERFLOW_DIM_STRONG),)),
         )
 
     def test_inactive_header_uses_disabled_foreground_and_its_own_background(self):

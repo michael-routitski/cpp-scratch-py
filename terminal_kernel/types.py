@@ -9,6 +9,8 @@ from config.settings import Style
 class Span:
     text: str
     style: Style = Style.NORMAL
+    # Overflow rows retain their syntax style and carry only this visual tone.
+    dim: int = 0
 
 
 Row = tuple[Span, ...]

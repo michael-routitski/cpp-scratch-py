@@ -81,17 +81,28 @@ def open_terminal():
         curses.endwin()
 
 
-def initialize_styles() -> dict[Style, int]:
+def initialize_styles() -> dict[object, int]:
     colors, default_colors = start_palette()
     styles = {}
-    for index, (style, appearance) in enumerate(APPEARANCES.items(), 1):
+    pair_index = 1
+    for style, appearance in APPEARANCES.items():
         attributes = curses.A_BOLD if appearance.bold else curses.A_NORMAL
         foreground = appearance.foreground.index(colors)
         background = appearance.background.index(colors)
-        pair = color_attributes(index, foreground, background, default_colors) if colors else None
+        pair = color_attributes(pair_index, foreground, background, default_colors) if colors else None
+        pair_index += 1
         if appearance.dim_fallback and (colors < 256 or pair is None):
             attributes |= curses.A_DIM
-        styles[style] = attributes | (pair or 0)
+        base = attributes | (pair or 0)
+        styles[style] = base
+        # Keep the semantic style in the frame; tone is an independent terminal attribute.
+        for level, brightness in ((1, 0.66), (2, 0.33)):
+            dim_pair = pair
+            if colors >= 256 and foreground >= 0:
+                dim_foreground = blend_palette_color(foreground, background, brightness)
+                dim_pair = color_attributes(pair_index, dim_foreground, background, default_colors)
+                pair_index += 1
+            styles[(style, level)] = (attributes | curses.A_DIM) | (dim_pair or 0)
     return styles
 
 
@@ -117,6 +128,30 @@ def color_attributes(index: int, foreground: int, background: int, default_color
     except curses.error:
         return None
     return curses.color_pair(index)
+
+
+def blend_palette_color(foreground: int, background: int, brightness: float) -> int:
+    """Blend an xterm foreground toward its background and retain its hue."""
+    source = palette_rgb(foreground)
+    target = palette_rgb(background)
+    blended = tuple(round(target[index] + (source[index] - target[index]) * brightness) for index in range(3))
+    return min(range(256), key=lambda index: sum((left - right) ** 2 for left, right in zip(palette_rgb(index), blended)))
+
+
+def palette_rgb(index: int) -> tuple[int, int, int]:
+    if index < 0:
+        return (0, 0, 0)
+    if index < 16:
+        return ((0, 0, 0), (128, 0, 0), (0, 128, 0), (128, 128, 0),
+                (0, 0, 128), (128, 0, 128), (0, 128, 128), (192, 192, 192),
+                (128, 128, 128), (255, 0, 0), (0, 255, 0), (255, 255, 0),
+                (0, 0, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255))[index]
+    if index < 232:
+        value = index - 16
+        levels = (0, 95, 135, 175, 215, 255)
+        return tuple(levels[(value // (36 ** component)) % 6] for component in (2, 1, 0))
+    value = 8 + (index - 232) * 10
+    return (value, value, value)
 
 
 class PosixTerminal:
@@ -206,7 +241,8 @@ class PosixTerminal:
     def stage_row(self, index, row, width: int) -> None:
         column = 0
         for span in fit_row(row, width):
-            self.window.addstr(index, column, span.text, self.styles[span.style])
+            attributes = self.styles.get((span.style, span.dim), self.styles[span.style])
+            self.window.addstr(index, column, span.text, attributes)
             column += len(span.text)
 
     def stage_cursor(self, cursor) -> None:

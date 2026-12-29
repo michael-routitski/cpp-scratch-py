@@ -4,9 +4,9 @@ from code_editor.view import EditorView
 from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
 from application.control_rows import ControlRow, render_controls
 from application.layout import Layout, Rect, PaneSizing, maximized_layout, screen_layout
+from application.viewport import overflow_level
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
-MENU_GROUPS = ("compiler", "options")
 SOURCE_ACTIVE_CONTROL_STYLES = {
     "run": Style.RUN_ACTIVE,
     "reset": Style.RESET_ACTIVE,
@@ -230,9 +230,11 @@ class FrameComposer:
         hits.append(HitRegion(right, "directory"))
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
     style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
-    for number, row in enumerate(rows, top + 1):
+    visible = len(rows)
+    for index, (number, row) in enumerate(zip(range(top + 1, top + visible + 1), rows)):
         label = f" {number:>{width - 2}} " if number <= count else ""
-        gutter = fit_row((Span(label, style),), width, fill=style)
+        tone = overflow_level(index, visible, top, count)
+        gutter = fit_row((Span(label, style, tone),), width, fill=style)
         yield (*gutter, *row)
 def resize_header(title: str, width: int, focused: bool, margin: int, buttons: str):
     """Render two bold one-cell resize controls over a pane's line-number gutter."""
@@ -279,13 +281,9 @@ def control_line(
 ):
     focus = router.active_control(group, row.controls) if router.focus == group else None
     focused = False
-    if group in MENU_GROUPS:
-        style = Style.MENU_ACTIVE if router.focus in MENU_GROUPS else Style.MENU_INACTIVE
-        disabled = Style.MENU_INACTIVE
-    else:
-        focused = router.focus in PANE_GROUPS[group]
-        style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-        disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
+    focused = router.focus in PANE_GROUPS[group]
+    style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+    disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
     styles = active_styles if focused and active_styles else None
     spans, controls = render_controls(row, width - margin, focus, style, disabled, styles)
     hits.extend(

@@ -1,11 +1,12 @@
 """Share independent, cached scrolling behavior between read-only text panes."""
 
+from config.settings import OVERFLOW_DIM_SOFT, OVERFLOW_DIM_STRONG
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Row, Span, Style
 
 
 def fade_overflow(rows: tuple[Row, ...], top: int, count: int) -> tuple[Row, ...]:
-    """Apply two shades to the text nearest each edge that hides more lines."""
+    """Apply two tones without replacing the spans' syntax colors."""
     faded = list(rows)
     height = len(rows)
     if top + height < count:
@@ -17,12 +18,30 @@ def fade_overflow(rows: tuple[Row, ...], top: int, count: int) -> tuple[Row, ...
 
 def fade_edge(rows: list[Row], edge: int, neighbor: int) -> None:
     if 0 <= neighbor < len(rows):
-        rows[neighbor] = tuple(
-            span if span.style == Style.OVERFLOW_STRONG else Span(span.text, Style.OVERFLOW_SOFT)
-            for span in rows[neighbor]
-        )
+        rows[neighbor] = dim_row(rows[neighbor], OVERFLOW_DIM_SOFT)
     if 0 <= edge < len(rows):
-        rows[edge] = tuple(Span(span.text, Style.OVERFLOW_STRONG) for span in rows[edge])
+        rows[edge] = dim_row(rows[edge], OVERFLOW_DIM_STRONG)
+
+
+def dim_row(row: Row, level: int) -> Row:
+    """Keep each span's semantic color while retaining the strongest tone."""
+    return tuple(Span(span.text, span.style, max(span.dim, level)) for span in row)
+
+
+def overflow_level(index: int, visible: int, top: int, count: int) -> int:
+    """Return the body/gutter tone for a visible row at either hidden edge."""
+    level = 0
+    if top > 0:
+        if index == 0:
+            level = OVERFLOW_DIM_STRONG
+        elif index == 1:
+            level = OVERFLOW_DIM_SOFT
+    if top + visible < count:
+        if index == visible - 1:
+            level = max(level, OVERFLOW_DIM_STRONG)
+        elif index == visible - 2:
+            level = max(level, OVERFLOW_DIM_SOFT)
+    return level
 
 
 class TextViewport:

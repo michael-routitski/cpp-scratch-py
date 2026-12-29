@@ -41,7 +41,7 @@ def fit_row(spans: Row, width: int, left: int = 0, fill: Style = Style.NORMAL) -
             break
         rendered, used, column = slice_span(span.text, column, left, right)
         if used:
-            result.append(Span(rendered, span.style))
+            result.append(Span(rendered, span.style, span.dim))
             written += used
     if width > written:
         result.append(Span(" " * (width - written), fill))

@@ -35,10 +35,11 @@ class IncludesView:
             return
         previous = self.selected_name()
         present = inspect_includes(editor.buffer.text).headers
-        self.entries = tuple(
-            entry for entry in self.references
-            if entry.name not in present and (self.category is None or entry.category == self.category)
-        )
+        self.entries = tuple(sorted(
+            (entry for entry in self.references
+             if entry.name not in present and (self.category is None or entry.category == self.category)),
+            key=lambda entry: entry.name,
+        ))
         self.name_width = max((len(entry.name) for entry in self.entries), default=0)
         if self._revision is not None:
             self.select_name(previous)
