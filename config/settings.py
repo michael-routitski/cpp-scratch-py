@@ -12,6 +12,8 @@ MIN_TERMINAL_HEIGHT = 12
 SOURCE_WIDTH_PERCENT = 50
 MIN_OUTPUT_HEIGHT = 3
 MIN_LINE_NUMBER_DIGITS = 2
+MIN_PANE_CONTENT_LINES = 1
+MIN_PANE_CONTENT_COLUMNS = 8
 TAB_WIDTH = 4
 WHEEL_LINES = 3
 INPUT_POLL_MS = 35
@@ -24,6 +26,7 @@ MAX_INCLUDE_DESCRIPTION = 32
 
 SHORTCUTS = (
     "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
+    "Shift+Alt/Ctrl+Arrows Resize | "
     "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )

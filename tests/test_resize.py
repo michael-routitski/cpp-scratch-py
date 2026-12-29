@@ -1,0 +1,67 @@
+"""Verify shared pane-boundary resizing and its terminal shortcut decoding."""
+
+import unittest
+from unittest.mock import Mock
+
+from application.app import Application
+from application.input_router import Action
+from application.layout import PaneSizing, screen_layout
+from terminal_kernel.terminal_posix import PosixTerminal
+from terminal_kernel.types import Key
+
+
+class PaneSizingTests(unittest.TestCase):
+    def test_vertical_boundary_resizes_top_and_middle_rows_together(self):
+        sizing = PaneSizing()
+        initial = screen_layout(24, 120, sizing=sizing)
+        sizing.resize_vertical("down", initial.available_rows)
+        resized = screen_layout(24, 120, sizing=sizing)
+
+        self.assertEqual(resized.source.height, initial.source.height + 1)
+        self.assertEqual(resized.assembly.height, initial.assembly.height + 1)
+        self.assertEqual(resized.output.height, initial.output.height - 1)
+        self.assertEqual(resized.includes.height, initial.includes.height - 1)
+
+    def test_horizontal_boundary_resizes_every_left_and_right_pane(self):
+        sizing = PaneSizing()
+        initial = screen_layout(24, 120, sizing=sizing)
+        sizing.resize_horizontal("right", 120, 20, 20)
+        resized = screen_layout(24, 120, sizing=sizing)
+
+        self.assertEqual(resized.source.width, initial.source.width + 1)
+        self.assertEqual(resized.output.width, resized.source.width)
+        self.assertEqual(resized.mirror.width, resized.source.width)
+        self.assertEqual(resized.assembly.column, resized.source.width)
+        self.assertEqual(resized.includes.column, resized.source.width)
+        self.assertEqual(resized.export.column, resized.source.width)
+
+
+class ResizeInputTests(unittest.TestCase):
+    def test_shift_alt_and_shift_ctrl_arrows_decode_to_resize_actions(self):
+        window = Mock()
+        terminal = PosixTerminal(window, {})
+        for modifier, action in ((4, "resize_alt"), (6, "resize_ctrl")):
+            for direction, suffix in (("up", "A"), ("down", "B"), ("right", "C"), ("left", "D")):
+                with self.subTest(modifier=modifier, direction=direction):
+                    window.get_wch.side_effect = list(f"\x1b[1;{modifier}{suffix}")
+                    self.assertEqual(terminal.poll(), Key(f"{action}_{direction}"))
+
+    def test_bottom_panes_ignore_vertical_resize_and_horizontal_resize_is_shared(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        page = app.compose_screen()
+        app.router.focus = "mirror_path"
+        app.dispatch(Action("resize", "alt_down"), page.layout, Mock())
+        self.assertIsNone(app.pane_sizing.upper_rows)
+
+        app.router.focus = "save"
+        app.dispatch(Action("resize", "ctrl_left"), page.layout, Mock())
+        resized = app.compose_screen().layout
+        self.assertEqual(resized.output.width, resized.mirror.width)
+        self.assertEqual(resized.includes.width, resized.export.width)
+        self.assertEqual(resized.includes.column, resized.output.width)
+
+
+if __name__ == "__main__":
+    unittest.main()

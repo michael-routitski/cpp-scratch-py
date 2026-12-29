@@ -11,13 +11,13 @@ FOCUS_NEIGHBORS = {
     "source_controls": {"up": "options", "down": "source", "right": "assembly"},
     "source": {"up": "source_controls", "down": "output", "right": "assembly"},
     "assembly": {"up": "options", "down": "includes", "left": "source"},
-    "output": {"up": "source", "down": "directory", "right": "includes"},
-    "includes": {"up": "assembly", "down": "mirror_path", "left": "output"},
-    "includes_filters": {"up": "assembly", "down": "mirror_path", "left": "output"},
-    "save": {"down": "directory", "right": "mirror"},
-    "directory": {"right": "mirror_path"},
-    "mirror": {"down": "mirror_path", "left": "save"},
-    "mirror_path": {"left": "directory"},
+    "output": {"up": "source", "down": "mirror_path", "right": "includes"},
+    "includes": {"up": "assembly", "down": "directory", "left": "output"},
+    "includes_filters": {"up": "assembly", "down": "directory", "left": "output"},
+    "save": {"down": "directory", "left": "mirror"},
+    "directory": {"left": "mirror_path"},
+    "mirror": {"down": "mirror_path", "right": "save"},
+    "mirror_path": {"right": "directory"},
 }
 LINE_CLIPBOARD_ACTIONS = ("cut", "copy", "paste")
 
@@ -57,6 +57,8 @@ class InputRouter:
             return self.wheel(event, layout)
         if event.name == "resize":
             return None
+        if event.name.startswith("resize_"):
+            return Action("resize", event.name.removeprefix("resize_"))
         if event.name == "run":
             return Action("run")
         if event.name.startswith("focus_"):

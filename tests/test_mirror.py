@@ -54,7 +54,8 @@ class MirrorApplicationTests(unittest.TestCase):
         page = app.compose_screen()
         self.assertEqual(page.layout.export.width + page.layout.mirror.width, 120)
         self.assertEqual(page.layout.export.width, 60)
-        self.assertEqual(page.layout.mirror.column, 60)
+        self.assertEqual(page.layout.mirror.column, 0)
+        self.assertEqual(page.layout.export.column, 60)
 
         app.mirror.path = "main.cpp"
         app.mirror.connected = True

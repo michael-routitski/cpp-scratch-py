@@ -22,7 +22,7 @@ The installer copies the runtime to `~/.local/bin/scratch-cpp-py` and creates th
 
 You can run from the checkout with `python3 main.py`. To remove the installed app directory and launcher, run `./uninstall.sh` from the checkout.
 
-The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes. Output and Includes share the row below it. Both splits are 50/50. Source, Assembly, Output and Includes have numbered gutters. The bottom footer is split between Markdown Export and Mirror.
+The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes. Output and Includes share the row below it. Both splits are 50/50. Source, Assembly, Output and Includes have numbered gutters. The bottom footer is split with Mirror on the left below Output and Markdown Export on the right below Includes.
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options.
 
@@ -40,6 +40,7 @@ Hold Shift while using the arrow keys to select source text, including selection
 | Insert a literal tab in the editor | Tab |
 | Insert four spaces in the editor | F2 |
 | Select source text | Shift + Arrow keys |
+| Resize the shared pane boundaries | Shift + Alt + Arrow or Shift + Ctrl + Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
 | Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
 | Build and run | F5 |
@@ -52,7 +53,9 @@ Hold Shift while using the arrow keys to select source text, including selection
 
 In terminals with mouse reporting, click controls or pane bodies and use the wheel to scroll the text pane under the pointer.
 
-Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Includes. Output leads to Export and Includes leads to Mirror. Move up from the source editor to reach its toolbar and compiler controls.
+Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Includes. Output leads to Mirror and Includes leads to Export. Move up from the source editor to reach its toolbar and compiler controls.
+
+Shift+Alt+Up/Down or Shift+Ctrl+Up/Down moves the shared boundary between the upper and middle rows. Shift+Alt+Left/Right or Shift+Ctrl+Left/Right moves the shared center boundary across all three rows. The footer panes cannot be resized vertically; each pane is clamped to a header plus one content line and a gutter plus eight content columns.
 
 Enter a C++ path in the Mirror field and activate **Connect** to load it into Source and watch for saved changes. While connected, Source is scrollable but read-only and only **Run** remains enabled. Activate **Disconnect** to clear the path and restore editing.
 

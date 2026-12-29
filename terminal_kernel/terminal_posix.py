@@ -24,13 +24,19 @@ for key_code, action in (
 ):
     if key_code is not None:
         SPECIAL_KEYS[key_code] = action
-ALT_ARROW_NAMES = {b"kUP3": "focus_up", b"kDN3": "focus_down", b"kLFT3": "focus_left", b"kRIT3": "focus_right"}
+ALT_ARROW_NAMES = {
+    b"kUP3": "focus_up", b"kDN3": "focus_down", b"kLFT3": "focus_left", b"kRIT3": "focus_right",
+    b"kUP4": "resize_alt_up", b"kDN4": "resize_alt_down", b"kLFT4": "resize_alt_left", b"kRIT4": "resize_alt_right",
+    b"kUP6": "resize_ctrl_up", b"kDN6": "resize_ctrl_down", b"kLFT6": "resize_ctrl_left", b"kRIT6": "resize_ctrl_right",
+}
 ALT_ARROW_KEYS = {
     curses.KEY_UP: "focus_up", curses.KEY_DOWN: "focus_down",
     curses.KEY_LEFT: "focus_left", curses.KEY_RIGHT: "focus_right",
 }
 ESCAPE_SHORTCUTS = {
     "[1;3A": "focus_up", "[1;3B": "focus_down", "[1;3C": "focus_right", "[1;3D": "focus_left",
+    "[1;4A": "resize_alt_up", "[1;4B": "resize_alt_down", "[1;4C": "resize_alt_right", "[1;4D": "resize_alt_left",
+    "[1;6A": "resize_ctrl_up", "[1;6B": "resize_ctrl_down", "[1;6C": "resize_ctrl_right", "[1;6D": "resize_ctrl_left",
     "[1;2A": "shift_up", "[1;2B": "shift_down", "[1;2C": "shift_right", "[1;2D": "shift_left",
     "\t": None, "[9;3u": None, "[27;3;9~": None,
     "\x18": "cut", "[120;7u": "cut", "[27;7;120~": "cut",

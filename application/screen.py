@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from code_editor.view import EditorView
 from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
 from application.control_rows import ControlRow, render_controls
-from application.layout import Layout, Rect, screen_layout
+from application.layout import Layout, Rect, PaneSizing, screen_layout
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
 
@@ -41,10 +41,14 @@ class FrameComposer:
     def __init__(self):
         self.editor_view = EditorView()
 
-    def compose(self, height, width, editor, assembly, output, includes, export, mirror, controls, router, running):
+    def compose(
+        self, height, width, editor, assembly, output, includes, export, mirror,
+        controls, router, running, sizing: PaneSizing | None = None,
+    ):
         layout = screen_layout(
             height, width, len(editor.buffer.lines), len(assembly.lines),
             len(output.lines), len(includes.entries),
+            sizing,
         )
         if layout is None:
             return resize_notice(height, width)
@@ -134,22 +138,22 @@ class FrameComposer:
         hits.append(HitRegion(right, "includes"))
 
     def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
-        left, right = layout.export, layout.mirror
+        left, right = layout.mirror, layout.export
         rows.append((
             *control_line(
-                export.header(), "save", layout.export_header, left.width, router, hits,
-                column=left.column, margin=len(PATH_GUTTER),
+                mirror.header(router.focus in PANE_GROUPS["mirror"]), "mirror", layout.mirror_header,
+                left.width, router, hits, column=left.column, margin=len(PATH_GUTTER),
             ),
             *control_line(
-                mirror.header(router.focus in PANE_GROUPS["mirror"]), "mirror", layout.mirror_header,
-                right.width, router, hits, column=right.column, margin=len(PATH_GUTTER),
+                export.header(), "save", layout.export_header, right.width, router, hits,
+                column=right.column, margin=len(PATH_GUTTER),
             ),
         ))
-        export_row, _ = export.field(left.width, focused=router.focus in PANE_GROUPS["save"])
-        mirror_row, _ = mirror.field(right.width, focused=router.focus in PANE_GROUPS["mirror"])
-        rows.append((*export_row, *mirror_row))
-        hits.append(HitRegion(left, "directory"))
-        hits.append(HitRegion(right, "mirror_path"))
+        mirror_row, _ = mirror.field(left.width, focused=router.focus in PANE_GROUPS["mirror"])
+        export_row, _ = export.field(right.width, focused=router.focus in PANE_GROUPS["save"])
+        rows.append((*mirror_row, *export_row))
+        hits.append(HitRegion(left, "mirror_path"))
+        hits.append(HitRegion(right, "directory"))
 
 
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):

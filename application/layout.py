@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from config.settings import (
-    MIN_LINE_NUMBER_DIGITS, MIN_OUTPUT_HEIGHT, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH,
-    SOURCE_WIDTH_PERCENT,
+    MIN_LINE_NUMBER_DIGITS, MIN_OUTPUT_HEIGHT, MIN_PANE_CONTENT_COLUMNS, MIN_PANE_CONTENT_LINES,
+    MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SOURCE_WIDTH_PERCENT,
 )
 
 @dataclass(frozen=True)
@@ -57,6 +57,44 @@ class Layout:
     def includes_text(self) -> Rect:
         return self.includes.inset_left(self.includes_gutter)
 
+    @property
+    def available_rows(self) -> int:
+        return self.source.height + 1 + self.output.height + 2
+
+
+@dataclass
+class PaneSizing:
+    """Persist the two user-adjustable boundaries across frame recompositions."""
+
+    upper_rows: int | None = None
+    left_width: int | None = None
+
+    def resize_vertical(self, direction: str, available_rows: int) -> None:
+        current = self.upper_rows if self.upper_rows is not None else available_rows - max(MIN_OUTPUT_HEIGHT, available_rows // 3)
+        minimum_upper = 1 + MIN_PANE_CONTENT_LINES
+        maximum_upper = available_rows - MIN_OUTPUT_HEIGHT
+        delta = -1 if direction == "up" else 1
+        self.upper_rows = max(minimum_upper, min(maximum_upper, current + delta))
+
+    def resize_horizontal(self, direction: str, width: int, minimum_left: int, minimum_right: int) -> None:
+        current = self.left_width if self.left_width is not None else width * SOURCE_WIDTH_PERCENT // 100
+        delta = -1 if direction == "left" else 1
+        self.left_width = max(minimum_left, min(width - minimum_right, current + delta))
+
+
+def minimum_pane_width(line_count: int) -> int:
+    """Return the minimum width that leaves the gutter and eight text columns usable."""
+    gutter = max(MIN_LINE_NUMBER_DIGITS, len(str(max(1, line_count)))) + 2
+    return gutter + MIN_PANE_CONTENT_COLUMNS
+
+
+def minimum_split_widths(source_lines: int, assembly_lines: int, output_lines: int, includes_lines: int) -> tuple[int, int]:
+    """Calculate the minimum widths for the shared left and right pane columns."""
+    left = max(minimum_pane_width(source_lines), minimum_pane_width(output_lines))
+    right = max(minimum_pane_width(assembly_lines), minimum_pane_width(includes_lines))
+    path_minimum = len(PATH_GUTTER) + MIN_PANE_CONTENT_COLUMNS
+    return max(left, path_minimum), max(right, path_minimum)
+
 
 def screen_layout(
     height: int,
@@ -65,6 +103,7 @@ def screen_layout(
     assembly_lines: int = 0,
     output_lines: int = 0,
     includes_lines: int = 0,
+    sizing: PaneSizing | None = None,
 ) -> Layout | None:
     if height < MIN_TERMINAL_HEIGHT or width < MIN_TERMINAL_WIDTH:
         return None
@@ -72,7 +111,16 @@ def screen_layout(
     available = height - 5
     output_height = max(MIN_OUTPUT_HEIGHT, available // 3)
     split_height = available - output_height
+    if sizing is not None and sizing.upper_rows is not None:
+        split_height = max(2, min(available - MIN_OUTPUT_HEIGHT, sizing.upper_rows))
+        output_height = available - split_height
+    minimum_left, minimum_right = minimum_split_widths(
+        source_lines, assembly_lines, output_lines, includes_lines,
+    )
     source_width = width * SOURCE_WIDTH_PERCENT // 100
+    if sizing is not None and sizing.left_width is not None:
+        source_width = sizing.left_width
+    source_width = max(minimum_left, min(width - minimum_right, source_width))
     assembly_width = width - source_width
     return Layout(
         Rect(3, 0, source_width, split_height - 1),
@@ -80,8 +128,8 @@ def screen_layout(
         Rect(4 + split_height, 0, source_width, output_height - 2),
         Rect(4 + split_height, source_width, assembly_width, output_height - 2),
         height - 3, height - 3, height - 2, height - 2,
-        Rect(height - 2, 0, source_width, 1),
         Rect(height - 2, source_width, assembly_width, 1),
+        Rect(height - 2, 0, source_width, 1),
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
         gutter_width(output_lines, source_width), gutter_width(includes_lines, assembly_width),
     )

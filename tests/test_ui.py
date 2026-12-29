@@ -160,9 +160,9 @@ class ScreenTests(unittest.TestCase):
 
         app.router.focus = "directory"
         page = app.compose_screen()
-        self.assertEqual(page.frame.rows[-2][0], Span(" > ", Style.GUTTER_ACTIVE))
+        self.assertIn(Span(" > ", Style.GUTTER_ACTIVE), page.frame.rows[-2])
         self.assertIn(Span("Export md to dir ", Style.HEADER_ACTIVE), page.frame.rows[page.layout.export_header])
-        self.assertEqual(page.frame.cursor, Cursor(page.layout.export_field, 3))
+        self.assertEqual(page.frame.cursor, Cursor(page.layout.export_field, page.layout.export.column + 3))
 
     def test_tab_edits_source_and_modified_tab_changes_focus(self):
         app, _ = self.make_application(120)

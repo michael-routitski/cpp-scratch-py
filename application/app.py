@@ -21,6 +21,7 @@ from mirror.view import MirrorView
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
 from application.screen import FrameComposer
+from application.layout import PaneSizing, minimum_split_widths
 from terminal_kernel.types import Key
 
 
@@ -39,6 +40,7 @@ class Application:
         self.export = ExportView()
         self.mirror = MirrorView()
         self.router = InputRouter()
+        self.pane_sizing = PaneSizing()
         self.composer = FrameComposer()
         self.cancel = Event()
         self.result = None
@@ -103,6 +105,7 @@ class Application:
         return self.composer.compose(
             height, width, self.editor, self.assembly, self.output, self.includes, self.export, self.mirror,
             self.control_rows(), self.router, self.run_job is not None,
+            sizing=self.pane_sizing,
         )
 
     def collect_jobs(self) -> bool:
@@ -170,9 +173,29 @@ class Application:
             self.place_caret(action, layout)
         elif name == "scroll_lines":
             self.scroll_lines(action.value, action.lines, layout)
+        elif name == "resize":
+            self.resize_panes(action.value, layout)
         elif name in ("assembly", "output"):
             pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
             pane.scroll(action.key.name, rect.width, rect.height)
+
+    def resize_panes(self, action: str, layout) -> None:
+        """Resize one of the two shared pane boundaries by a single terminal cell."""
+        _, direction = action.split("_", 1)
+        if direction in ("up", "down"):
+            if self.router.focus in ("mirror", "mirror_path", "save", "directory"):
+                return
+            self.pane_sizing.resize_vertical(direction, layout.available_rows)
+            return
+        if self.router.focus in ("compiler", "options"):
+            return
+        minimum_left, minimum_right = minimum_split_widths(
+            len(self.editor.buffer.lines), len(self.assembly.lines),
+            len(self.output.lines), len(self.includes.entries),
+        )
+        self.pane_sizing.resize_horizontal(
+            direction, layout.source.width + layout.assembly.width, minimum_left, minimum_right,
+        )
 
     def scroll_lines(self, pane: str, lines: int, layout) -> None:
         if pane == "source":
