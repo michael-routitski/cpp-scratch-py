@@ -81,8 +81,9 @@ class FrameComposer:
             margin=layout.source_gutter,
             active_styles=SOURCE_ACTIVE_CONTROL_STYLES,
         )
-        assembly_title = assembly.header(
-            right.width, running, focused=router.focus == "assembly", margin=layout.assembly_gutter,
+        assembly_title = resize_header(
+            assembly.header_title(running) if right.width >= 20 else "Assembly",
+            right.width, router.focus == "assembly", layout.assembly_gutter, "<>",
         )
         rows.append((*title, *assembly_title))
         error_location = None
@@ -101,6 +102,10 @@ class FrameComposer:
             focused=router.focus == "assembly",
         )
         rows.extend((*source_line, *assembly_line) for source_line, assembly_line in zip(code, machine_code))
+        hits.extend((
+            HitRegion(Rect(right.row - 1, right.column, 1, 1), "assembly", "resize_ctrl_left"),
+            HitRegion(Rect(right.row - 1, right.column + 1, 1, 1), "assembly", "resize_ctrl_right"),
+        ))
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
 
@@ -109,9 +114,8 @@ class FrameComposer:
         output_focused = router.focus == "output"
         includes_focused = router.focus in PANE_GROUPS["includes_filters"]
         output_title = output.header(left.width, focused=output_focused, margin=layout.output_gutter)
-        style = Style.HEADER_ACTIVE if includes_focused else Style.HEADER_INACTIVE
-        includes_title = fit_row(
-            (Span(" " * layout.includes_gutter, style), Span("Includes", style)), right.width, fill=style,
+        includes_title = resize_header(
+            "Includes", right.width, includes_focused, layout.includes_gutter, "^v",
         )
         filters = control_line(
             controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
@@ -135,6 +139,10 @@ class FrameComposer:
             HitRegion(Rect(right.row + index, right.column, right.width, 1), "includes", f"include:{name}")
             for index, name in enumerate(includes.visible_names(right.height))
         )
+        hits.extend((
+            HitRegion(Rect(right.row - 2, right.column, 1, 1), "includes", "resize_ctrl_up"),
+            HitRegion(Rect(right.row - 2, right.column + 1, 1, 1), "includes", "resize_ctrl_down"),
+        ))
         hits.append(HitRegion(right, "includes"))
 
     def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
@@ -162,6 +170,22 @@ def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
         label = f" {number:>{width - 2}} " if number <= count else ""
         gutter = fit_row((Span(label, style),), width, fill=style)
         yield (*gutter, *row)
+
+
+def resize_header(title: str, width: int, focused: bool, margin: int, buttons: str):
+    """Render two bold one-cell resize controls over a pane's line-number gutter."""
+    header_style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+    button_style = Style.RESIZE_BUTTON_ACTIVE if focused else Style.RESIZE_BUTTON_INACTIVE
+    gutter_padding = max(0, margin - len(buttons))
+    return fit_row(
+        (
+            Span(buttons, button_style),
+            Span(" " * gutter_padding, header_style),
+            Span(title, header_style),
+        ),
+        width,
+        fill=header_style,
+    )
 
 
 def shortcut_bar(width: int):

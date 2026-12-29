@@ -7,10 +7,13 @@ from terminal_kernel.types import Span, Style
 
 
 class AssemblyBuffer(TextViewport):
+    def header_title(self, running: bool) -> str:
+        return "Assembly" + ("  Running..." if running else "")
+
     def header(self, width: int, running: bool, focused: bool = False, margin: int = 0):
         style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-        indicator = "  Running..." if running and width >= 20 else ""
-        return fit_row((Span(" " * margin, style), Span("Assembly" + indicator, style)), width, fill=style)
+        title = self.header_title(running) if width >= 20 else "Assembly"
+        return fit_row((Span(" " * margin, style), Span(title, style)), width, fill=style)
 
     def line_spans(self, line):
         return highlight_assembly(line)

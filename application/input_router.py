@@ -115,6 +115,8 @@ class InputRouter:
                 self.set_focus(hit.group)
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
+                    if hit.action.startswith("resize_"):
+                        return Action("resize", hit.action.removeprefix("resize_"))
                     if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
                         return Action("select_include", hit.action.removeprefix("include:"))
                     return Action("activate", hit.action)

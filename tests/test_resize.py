@@ -6,8 +6,9 @@ from unittest.mock import Mock
 from application.app import Application
 from application.input_router import Action
 from application.layout import PaneSizing, screen_layout
+from config.settings import APPEARANCES, Style
 from terminal_kernel.terminal_posix import PosixTerminal
-from terminal_kernel.types import Key
+from terminal_kernel.types import Click, Key
 
 
 class PaneSizingTests(unittest.TestCase):
@@ -70,6 +71,30 @@ class ResizeInputTests(unittest.TestCase):
         self.assertEqual(resized.output.width, resized.mirror.width)
         self.assertEqual(resized.includes.width, resized.export.width)
         self.assertEqual(resized.includes.column, resized.output.width)
+
+    def test_header_buttons_resize_through_the_same_actions_as_modified_arrows(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        page = app.compose_screen()
+
+        self.assertIn("<>", "".join(span.text for span in page.frame.rows[page.layout.assembly.row - 1]))
+        self.assertIn("^v", "".join(span.text for span in page.frame.rows[page.layout.includes.row - 2]))
+        self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_INACTIVE].bold)
+        self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_ACTIVE].bold)
+
+        left = next(hit for hit in page.hits if hit.action == "resize_ctrl_left")
+        action = app.router.route(Click(left.rect.row, left.rect.column), {}, page)
+        self.assertEqual(action.name, "resize")
+        self.assertEqual(action.value, "ctrl_left")
+        width_before = page.layout.source.width
+        app.dispatch(action, page.layout, Mock())
+        self.assertEqual(app.compose_screen().layout.source.width, width_before - 1)
+
+        page = app.compose_screen()
+        up = next(hit for hit in page.hits if hit.action == "resize_ctrl_up")
+        action = app.router.route(Click(up.rect.row, up.rect.column), {}, page)
+        self.assertEqual((action.name, action.value), ("resize", "ctrl_up"))
 
 
 if __name__ == "__main__":

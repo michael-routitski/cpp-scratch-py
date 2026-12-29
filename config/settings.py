@@ -100,6 +100,8 @@ class Style(Enum):
     RUN_ACTIVE = auto()
     RESET_ACTIVE = auto()
     CLEAR_ACTIVE = auto()
+    RESIZE_BUTTON_ACTIVE = auto()
+    RESIZE_BUTTON_INACTIVE = auto()
     MIRROR_ENABLED = auto()
     SELECTION = auto()
 
@@ -158,6 +160,8 @@ APPEARANCES = {
     Style.RUN_ACTIVE: Appearance(Color.GREEN, Color.PANE_ACTIVE, bold=True),
     Style.RESET_ACTIVE: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
     Style.CLEAR_ACTIVE: Appearance(Color.RED, Color.PANE_ACTIVE, bold=True),
+    Style.RESIZE_BUTTON_ACTIVE: Appearance(Color.WHITE, Color.PANE_ACTIVE, bold=True),
+    Style.RESIZE_BUTTON_INACTIVE: Appearance(Color.DISABLED_TEXT, Color.PANE_INACTIVE, bold=True, dim_fallback=True),
     Style.MIRROR_ENABLED: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
     Style.SELECTION: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
