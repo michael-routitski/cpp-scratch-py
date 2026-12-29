@@ -1,7 +1,5 @@
 """Compose all pane rows, focus targets and the cursor into a complete frame."""
-
 from dataclasses import dataclass
-
 from code_editor.view import EditorView
 from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
 from application.control_rows import ControlRow, render_controls
@@ -20,8 +18,6 @@ PANE_GROUPS = {
     "save": ("save", "directory"),
     "mirror": ("mirror", "mirror_path"),
 }
-
-
 @dataclass(frozen=True)
 class HitRegion:
     rect: Rect
@@ -39,7 +35,7 @@ class FrameComposer:
     def compose(
         self, height, width, editor, assembly, output, includes, export, mirror,
         controls, router, running, sizing: PaneSizing | None = None,
-        maximized: str | None = None,
+        maximized: str | None = None, footer_mode: str = "options", application_path: str = "",
     ):
         if maximized in ("source", "assembly", "output", "includes"):
             return self.compose_maximized(
@@ -55,15 +51,12 @@ class FrameComposer:
             return resize_notice(height, width)
         rows = []
         hits = []
-        for group, index in (("compiler", 0), ("options", 1)):
-            rows.append(control_line(controls[group], group, index, width, router, hits))
         editor_cursor = self.split_panes(
             rows, hits, layout, editor, assembly, output, controls, router, running,
         )
         cursor = None
         if router.focus == "source" and editor_cursor is not None:
             cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
-
         self.lower_panes(rows, hits, layout, output, includes, controls, router)
         self.footer_panes(rows, hits, layout, export, mirror, controls, router)
         if router.focus == "directory":
@@ -72,7 +65,10 @@ class FrameComposer:
         elif router.focus == "mirror_path":
             _, caret = mirror.field(layout.mirror.width, focused=True)
             cursor = Cursor(layout.mirror_field, layout.mirror.column + caret)
-        rows.append(shortcut_bar(width))
+        rows.append(footer_mode_bar(
+            width, layout.mirror_header + 2, controls["compiler"], router, footer_mode,
+            application_path, hits,
+        ))
         return Screen(TerminalFrame(height, width, tuple(rows), cursor), layout, tuple(hits))
     def compose_maximized(
         self, height, width, editor, assembly, output, includes, controls, router,
@@ -232,7 +228,6 @@ class FrameComposer:
         rows.append((*mirror_row, *export_row))
         hits.append(HitRegion(left, "mirror_path"))
         hits.append(HitRegion(right, "directory"))
-
 def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
     style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
     for number, row in enumerate(rows, top + 1):
@@ -261,10 +256,23 @@ def maximize_header(row, width: int, focused: bool, maximized: bool):
     style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
     button = "[X]" if maximized else "[M]"
     return (*fit_row(row, max(0, width - 4)), Span(button, style), Span(" ", style))
-def shortcut_bar(width: int):
-    return (Span(SHORTCUTS[:width].rstrip().removesuffix("|").rstrip().ljust(width), Style.STATUS_BAR),)
-
-
+def footer_mode_bar(width: int, row_index: int, compiler_row: ControlRow, router, mode: str, application_path: str, hits):
+    """Render the fixed-background modal footer and its compiler controls."""
+    if mode == "options":
+        focus = router.active_control("compiler", compiler_row.controls) if router.focus == "compiler" else None
+        spans, controls = render_controls(
+            compiler_row, width, focus, Style.HEADER_INACTIVE, Style.HEADER_INACTIVE,
+        )
+        hits.extend(
+            HitRegion(Rect(row_index, control.start, control.stop - control.start, 1), "compiler", control.action)
+            for control in controls
+        )
+        return spans
+    if mode == "info":
+        text = f"Application path: {application_path}"
+    else:
+        text = SHORTCUTS
+    return fit_row((Span(text, Style.HEADER_INACTIVE),), width, fill=Style.HEADER_INACTIVE)
 def control_line(
     row: ControlRow, group: str, index: int, width: int, router, hits, *,
     column=0, margin=0, active_styles=None,

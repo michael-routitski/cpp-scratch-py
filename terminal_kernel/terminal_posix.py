@@ -15,7 +15,8 @@ SPECIAL_KEYS = {
     curses.KEY_PPAGE: "page_up", curses.KEY_NPAGE: "page_down",
     curses.KEY_BACKSPACE: "backspace", curses.KEY_DC: "delete",
     curses.KEY_RESIZE: "resize", curses.KEY_ENTER: "enter",
-    curses.KEY_F2: "indent", curses.KEY_F5: "run", curses.KEY_F10: "quit",
+    curses.KEY_F1: "footer_help", curses.KEY_F2: "footer_options", curses.KEY_F3: "footer_info",
+    curses.KEY_F5: "run", curses.KEY_F10: "quit",
 }
 for key_code, action in (
     (getattr(curses, "KEY_SLEFT", None), "shift_left"),

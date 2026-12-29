@@ -6,11 +6,10 @@ from config.settings import WHEEL_LINES
 from terminal_kernel.types import Click, Key, Wheel
 
 FOCUS_NEIGHBORS = {
-    "compiler": {"down": "options"},
-    "options": {"up": "compiler", "down": "source_controls"},
-    "source_controls": {"up": "options", "down": "source", "right": "assembly"},
+    "compiler": {"down": "source_controls"},
+    "source_controls": {"up": "compiler", "down": "source", "right": "assembly"},
     "source": {"up": "source_controls", "down": "output", "right": "assembly"},
-    "assembly": {"up": "options", "down": "includes", "left": "source"},
+    "assembly": {"up": "compiler", "down": "includes", "left": "source"},
     "output": {"up": "source", "down": "mirror_path", "right": "includes"},
     "includes": {"up": "assembly", "down": "directory", "left": "output"},
     "includes_filters": {"up": "assembly", "down": "directory", "left": "output"},
@@ -49,6 +48,8 @@ class InputRouter:
         layout = screen.layout
         if isinstance(event, Key) and event.name == "quit":
             return Action("quit")
+        if isinstance(event, Key) and event.name in ("footer_help", "footer_options", "footer_info"):
+            return Action("footer_mode", event.name.removeprefix("footer_"))
         if isinstance(event, Key) and event.name == "escape":
             return Action("restore_maximize") if screen.maximized else None
         if layout is None:

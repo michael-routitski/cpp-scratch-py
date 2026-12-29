@@ -163,12 +163,12 @@ class SourceDiagnosticTests(unittest.TestCase):
         terminal.size.return_value = (24, 120)
         app = Application(terminal, Mock(), Mock())
         app.router.focus = "source_controls"
-        row = app.compose_screen().frame.rows[2]
+        row = app.compose_screen().frame.rows[0]
         self.assertIn(Span("<Run>", Style.RUN_ACTIVE), row)
         self.assertIn(Span("[Reset]", Style.RESET_ACTIVE), row)
         self.assertIn(Span("[Clear]", Style.CLEAR_ACTIVE), row)
         app.router.focus = "assembly"
-        row = app.compose_screen().frame.rows[2]
+        row = app.compose_screen().frame.rows[0]
         self.assertIn(Span("[Run]", Style.HEADER_INACTIVE), row)
         self.assertIn(Span("[Reset]", Style.HEADER_INACTIVE), row)
         self.assertIn(Span("[Clear]", Style.HEADER_INACTIVE), row)

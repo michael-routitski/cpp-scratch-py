@@ -28,7 +28,7 @@ class Application:
         self.terminal = terminal
         self.files = files
         self.processes = processes
-        self.cwd = files.current_directory()
+        self.cwd = files.current_directory(); self.application_path = str(Path(__file__).resolve().parents[1])
         self.persistence = Persistence(
             files, state_dir if state_dir is not None else Path(__file__).resolve().parents[1],
         )
@@ -46,18 +46,14 @@ class Application:
         self.router = InputRouter()
         self.pane_sizing = PaneSizing()
         saved_layout = self.persistence.load_layout()
-        if saved_layout is not None:
-            self.pane_sizing.load_percentages(
-                saved_layout.horizontal_percent, saved_layout.vertical_percent,
-            )
+        if saved_layout is not None: self.pane_sizing.load_percentages(saved_layout.horizontal_percent, saved_layout.vertical_percent)
         self.composer = FrameComposer()
         self.cancel = Event()
         self.result = None
         self.run_job = None
         self.run_request = None
         self.inventory_job = None
-        self.mirror_run_pending = False
-        self.maximized_pane = None
+        self.mirror_run_pending = False; self.maximized_pane = None; self.footer_mode = "options"
     def run(self) -> None:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="cpp-scratch") as worker:
             self.inventory_job = worker.submit(
@@ -97,11 +93,11 @@ class Application:
                 return
             self.dispatch(action, page.layout, worker)
     def control_rows(self):
-        compiler, options = self.options_view.rows(self.selection)
+        compiler = self.options_view.rows(self.selection)
         can_run = self.inventory_job is None and self.run_job is None
         editable = not self.mirror.connected
         return {
-            "compiler": compiler, "options": options,
+            "compiler": compiler,
             "source_controls": ControlRow(
                 "Source ", source_controls(self.editor, can_run, editable=editable),
             ),
@@ -115,8 +111,7 @@ class Application:
         return self.composer.compose(
             height, width, self.editor, self.assembly, self.output, self.includes, self.export, self.mirror,
             self.control_rows(), self.router, self.run_job is not None,
-            sizing=self.pane_sizing,
-            maximized=self.maximized_pane,
+            sizing=self.pane_sizing, maximized=self.maximized_pane, footer_mode=self.footer_mode, application_path=self.application_path,
         )
     def collect_jobs(self) -> bool:
         changed = False
@@ -163,7 +158,9 @@ class Application:
         self.start_run(worker)
     def dispatch(self, action, layout, worker) -> None:
         name = action.name
-        if name == "restore_maximize":
+        if name == "footer_mode":
+            self.footer_mode = "options" if action.value == self.footer_mode and action.value in ("help", "info") else action.value
+        elif name == "restore_maximize":
             self.maximized_pane = None
         elif name == "run":
             self.mirror_run_pending = False

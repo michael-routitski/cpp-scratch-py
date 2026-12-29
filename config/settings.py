@@ -25,9 +25,10 @@ INCLUDE_CATEGORIES = ("numerics", "strings", "STL", "IO")
 MAX_INCLUDE_DESCRIPTION = 32
 
 SHORTCUTS = (
-    "F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
+    "F1 Help | F2 Compiler options | F3 Application path | F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | "
+    "Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
     "Shift+Alt/Ctrl+Arrows Resize | "
-    "F2 Indent | Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Export/Save path | "
+    "Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Export/Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
 COMPILER_FAMILIES = ("gcc", "clang")

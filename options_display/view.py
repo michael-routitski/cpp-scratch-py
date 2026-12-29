@@ -12,30 +12,32 @@ class OptionsView:
         self._revision = None
         self._rows = ()
 
-    def rows(self, selection):
+    def rows(self, selection) -> ControlRow:
         if selection.revision != self._revision:
             self._rows = make_rows(selection)
             self._revision = selection.revision
         return self._rows
 
 
-def make_rows(selection) -> tuple[ControlRow, ControlRow]:
+def make_rows(selection) -> ControlRow:
     if selection.inventory is None:
-        return compiler_menu("Compiler: ", "detecting..."), compiler_menu("Compiler options: ", "detecting...")
+        return compiler_menu("detecting... | detecting...")
     drivers = selection.inventory.drivers
-    compiler_row = ControlRow("Compiler: ", driver_controls(drivers, selection.selected), "   ")
+    compiler_controls = driver_controls(drivers, selection.selected)
     if selection.selected is None:
-        return compiler_row, compiler_menu("Compiler options: ", "unavailable")
-    checked = selection.options.flags()
-    controls = tuple(
-        Control(f"flag:{flag}", checkbox(flag, flag in checked))
-        for flag in selection.selected.supported_options
-    )
-    return compiler_row, ControlRow(f"{selection.selected.family} options: ", controls, " | ")
+        options = (Control("options_unavailable", "unavailable", False),)
+    else:
+        checked = selection.options.flags()
+        options = tuple(
+            Control(f"flag:{flag}", checkbox(flag, flag in checked))
+            for flag in selection.selected.supported_options
+        )
+    separator = Control("options_separator", "|", False)
+    return ControlRow("Compiler: ", (*compiler_controls, separator, *options), " ")
 
 
-def compiler_menu(label: str, text: str) -> ControlRow:
-    return ControlRow(label, fixed_text=text)
+def compiler_menu(text: str) -> ControlRow:
+    return ControlRow("Compiler: ", fixed_text=text)
 
 
 def driver_controls(drivers, selected) -> tuple[Control, ...]:

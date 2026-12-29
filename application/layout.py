@@ -154,8 +154,8 @@ def screen_layout(
 ) -> Layout | None:
     if height < MIN_TERMINAL_HEIGHT or width < MIN_TERMINAL_WIDTH:
         return None
-    # Two menu rows, two export rows, and the shortcut bar.
-    available = height - 5
+    # Two footer pane rows and the modal footer bar.
+    available = height - 3
     output_height = max(MIN_OUTPUT_HEIGHT, available // 3)
     split_height = available - output_height
     if sizing is not None and sizing.upper_percent is not None:
@@ -177,10 +177,10 @@ def screen_layout(
     source_width = max(minimum_left, min(width - minimum_right, source_width))
     assembly_width = width - source_width
     return Layout(
-        Rect(3, 0, source_width, split_height - 1),
-        Rect(3, source_width, assembly_width, split_height - 1),
-        Rect(4 + split_height, 0, source_width, output_height - 2),
-        Rect(4 + split_height, source_width, assembly_width, output_height - 2),
+        Rect(1, 0, source_width, split_height - 1),
+        Rect(1, source_width, assembly_width, split_height - 1),
+        Rect(2 + split_height, 0, source_width, output_height - 2),
+        Rect(2 + split_height, source_width, assembly_width, output_height - 2),
         height - 3, height - 3, height - 2, height - 2,
         Rect(height - 2, source_width, assembly_width, 1),
         Rect(height - 2, 0, source_width, 1),
