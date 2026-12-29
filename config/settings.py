@@ -133,7 +133,7 @@ class Color(Enum):
     RED = (1, 1, 1)
     ERROR_BACKGROUND = (52, 1, 1)
     TYPE = (153, 14, 6)
-    STRING = (149, 10, 3)
+    STRING = (150, 10, 3)
     SUCCESS_BACKGROUND = (28, 2, 2)
     WARNING_BACKGROUND = (208, 3, 3)
     MAGENTA = (5, 5, 5)

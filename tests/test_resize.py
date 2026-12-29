@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from application.app import Application
 from application.input_router import Action
-from application.layout import PaneSizing, screen_layout
+from application.layout import PaneSizing, minimum_split_widths, screen_layout
 from config.settings import APPEARANCES, Style
 from terminal_kernel.terminal_posix import PosixTerminal
 from terminal_kernel.types import Click, Key
@@ -29,7 +29,7 @@ class PaneSizingTests(unittest.TestCase):
         sizing.resize_horizontal("right", 120, 20, 20)
         resized = screen_layout(24, 120, sizing=sizing)
 
-        self.assertEqual(resized.source.width, initial.source.width + 1)
+        self.assertEqual(resized.source.width, initial.source.width + 4)
         self.assertEqual(resized.output.width, resized.source.width)
         self.assertEqual(resized.mirror.width, resized.source.width)
         self.assertEqual(resized.assembly.column, resized.source.width)
@@ -78,8 +78,8 @@ class ResizeInputTests(unittest.TestCase):
         app = Application(terminal, Mock(), Mock())
         page = app.compose_screen()
 
-        self.assertIn("<>", "".join(span.text for span in page.frame.rows[page.layout.assembly.row - 1]))
-        self.assertIn("^v", "".join(span.text for span in page.frame.rows[page.layout.includes.row - 2]))
+        self.assertIn("< >", "".join(span.text for span in page.frame.rows[page.layout.assembly.row - 1]))
+        self.assertIn("^ v", "".join(span.text for span in page.frame.rows[page.layout.includes.row - 2]))
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_INACTIVE].bold)
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_ACTIVE].bold)
 
@@ -89,12 +89,42 @@ class ResizeInputTests(unittest.TestCase):
         self.assertEqual(action.value, "ctrl_left")
         width_before = page.layout.source.width
         app.dispatch(action, page.layout, Mock())
-        self.assertEqual(app.compose_screen().layout.source.width, width_before - 1)
+        self.assertEqual(app.compose_screen().layout.source.width, max(60, width_before - 4))
 
         page = app.compose_screen()
         up = next(hit for hit in page.hits if hit.action == "resize_ctrl_up")
         action = app.router.route(Click(up.rect.row, up.rect.column), {}, page)
         self.assertEqual((action.name, action.value), ("resize", "ctrl_up"))
+
+    def test_horizontal_resize_keeps_left_at_half_and_double_clicks_have_shortcuts(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        app = Application(terminal, Mock(), Mock())
+        page = app.compose_screen()
+        left = next(hit for hit in page.hits if hit.action == "resize_ctrl_left")
+        app.dispatch(app.router.route(Click(left.rect.row, left.rect.column, double=True), {}, page), page.layout, Mock())
+        self.assertEqual(app.compose_screen().layout.source.width, 60)
+
+        right = next(hit for hit in page.hits if hit.action == "resize_ctrl_right")
+        app.dispatch(app.router.route(Click(right.rect.row, right.rect.column), {}, page), page.layout, Mock())
+        page = app.compose_screen()
+        self.assertEqual(page.layout.source.width, 64)
+        left = next(hit for hit in page.hits if hit.action == "resize_ctrl_left")
+        action = app.router.route(Click(left.rect.row, left.rect.column, double=True), {}, page)
+        self.assertEqual(action.value, "ctrl_left_center")
+        app.dispatch(action, page.layout, Mock())
+        self.assertEqual(app.compose_screen().layout.source.width, 60)
+
+        for _ in range(30):
+            page = app.compose_screen()
+            right = next(hit for hit in page.hits if hit.action == "resize_ctrl_right")
+            app.dispatch(app.router.route(Click(right.rect.row, right.rect.column), {}, page), page.layout, Mock())
+        page = app.compose_screen()
+        minimum_right = minimum_split_widths(
+            len(app.editor.buffer.lines), len(app.assembly.lines),
+            len(app.output.lines), len(app.includes.entries),
+        )[1]
+        self.assertEqual(page.layout.assembly.width, minimum_right)
 
 
 if __name__ == "__main__":

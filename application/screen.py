@@ -83,7 +83,7 @@ class FrameComposer:
         )
         assembly_title = resize_header(
             assembly.header_title(running) if right.width >= 20 else "Assembly",
-            right.width, router.focus == "assembly", layout.assembly_gutter, "<>",
+            right.width, router.focus == "assembly", layout.assembly_gutter, "< >",
         )
         rows.append((*title, *assembly_title))
         error_location = None
@@ -104,7 +104,7 @@ class FrameComposer:
         rows.extend((*source_line, *assembly_line) for source_line, assembly_line in zip(code, machine_code))
         hits.extend((
             HitRegion(Rect(right.row - 1, right.column, 1, 1), "assembly", "resize_ctrl_left"),
-            HitRegion(Rect(right.row - 1, right.column + 1, 1, 1), "assembly", "resize_ctrl_right"),
+            HitRegion(Rect(right.row - 1, right.column + 2, 1, 1), "assembly", "resize_ctrl_right"),
         ))
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
@@ -115,7 +115,7 @@ class FrameComposer:
         includes_focused = router.focus in PANE_GROUPS["includes_filters"]
         output_title = output.header(left.width, focused=output_focused, margin=layout.output_gutter)
         includes_title = resize_header(
-            "Includes", right.width, includes_focused, layout.includes_gutter, "^v",
+            "Includes", right.width, includes_focused, layout.includes_gutter, "^ v",
         )
         filters = control_line(
             controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
@@ -141,7 +141,7 @@ class FrameComposer:
         )
         hits.extend((
             HitRegion(Rect(right.row - 2, right.column, 1, 1), "includes", "resize_ctrl_up"),
-            HitRegion(Rect(right.row - 2, right.column + 1, 1, 1), "includes", "resize_ctrl_down"),
+            HitRegion(Rect(right.row - 2, right.column + 2, 1, 1), "includes", "resize_ctrl_down"),
         ))
         hits.append(HitRegion(right, "includes"))
 

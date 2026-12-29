@@ -116,7 +116,12 @@ class InputRouter:
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
                     if hit.action.startswith("resize_"):
-                        return Action("resize", hit.action.removeprefix("resize_"))
+                        direction = hit.action.removeprefix("resize_")
+                        if click.double and direction.endswith("left"):
+                            direction += "_center"
+                        elif click.double and direction.endswith("right"):
+                            direction += "_max"
+                        return Action("resize", direction)
                     if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
                         return Action("select_include", hit.action.removeprefix("include:"))
                     return Action("activate", hit.action)

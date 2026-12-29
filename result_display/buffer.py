@@ -30,7 +30,8 @@ class ResultBuffer(TextViewport):
 
     def status(self, width: int, margin: int = 0, focused: bool = False):
         text, style = status_strip(self.result)
-        return fit_row((Span(" " * margin, style), Span(text, style)), width, fill=style)
+        gutter_style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
+        return fit_row((Span(" " * margin, gutter_style), Span(text, style)), width, fill=style)
 
 
 def status_strip(result):

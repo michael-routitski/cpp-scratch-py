@@ -101,11 +101,22 @@ class PaneSizing:
         self.upper_percent = self.upper_rows / available_rows
 
     def resize_horizontal(self, direction: str, width: int, minimum_left: int, minimum_right: int) -> None:
+        if direction == "right_max":
+            self.left_width = max(minimum_left, width - minimum_right)
+            self.left_percent = self.left_width / width
+            return
+        if direction == "left_center":
+            current = round(width * self.left_percent) if self.left_percent is not None else self.left_width
+            center = width * SOURCE_WIDTH_PERCENT // 100
+            if current is None or current > center:
+                self.left_width = max(minimum_left, center)
+                self.left_percent = self.left_width / width
+            return
         if self.left_percent is not None:
             current = round(width * self.left_percent)
         else:
             current = self.left_width if self.left_width is not None else width * SOURCE_WIDTH_PERCENT // 100
-        delta = -1 if direction == "left" else 1
+        delta = -4 if direction == "left" else 4
         self.left_width = max(minimum_left, min(width - minimum_right, current + delta))
         self.left_percent = self.left_width / width
 
@@ -150,6 +161,7 @@ def screen_layout(
         source_lines, assembly_lines, output_lines, includes_lines,
     )
     source_width = width * SOURCE_WIDTH_PERCENT // 100
+    minimum_left = max(width * SOURCE_WIDTH_PERCENT // 100, minimum_left)
     if sizing is not None and sizing.left_percent is not None:
         source_width = round(width * sizing.left_percent)
     elif sizing is not None and sizing.left_width is not None:

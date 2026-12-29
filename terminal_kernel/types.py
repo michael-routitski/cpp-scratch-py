@@ -38,6 +38,7 @@ class Key:
 class Click:
     row: int
     column: int
+    double: bool = False
 
 
 @dataclass(frozen=True)

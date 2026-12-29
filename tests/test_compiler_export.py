@@ -149,7 +149,8 @@ class OutputStatusTests(unittest.TestCase):
         buffer.update(RunResult("", "", False, "Execution", exit_code=3, program_executed=True))
         row = buffer.status(24, margin=3)
         self.assertEqual(sum(len(span.text) for span in row), 24)
-        self.assertTrue(all(span.style == Style.STATUS_ERROR for span in row))
+        self.assertEqual(row[0].style, Style.GUTTER_INACTIVE)
+        self.assertTrue(all(span.style == Style.STATUS_ERROR for span in row[1:]))
 
 
 if __name__ == "__main__":

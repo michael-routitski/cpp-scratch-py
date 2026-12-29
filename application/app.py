@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from threading import Event
-
 from asm_display.buffer import AssemblyBuffer
 from code_editor.editing import Editor
 from code_editor.view import source_controls
@@ -24,7 +23,6 @@ from application.screen import FrameComposer
 from application.layout import PaneSizing, minimum_split_widths
 from persistence.state import LayoutState, Persistence
 from terminal_kernel.types import Key
-
 
 class Application:
     def __init__(self, terminal, files, processes, state_dir: Path | None = None):
@@ -219,8 +217,10 @@ class Application:
             len(self.editor.buffer.lines), len(self.assembly.lines),
             len(self.output.lines), len(self.includes.entries),
         )
+        total_width = layout.source.width + layout.assembly.width
+        minimum_left = max(total_width * 50 // 100, minimum_left)
         self.pane_sizing.resize_horizontal(
-            direction, layout.source.width + layout.assembly.width, minimum_left, minimum_right,
+            direction, total_width, minimum_left, minimum_right,
         )
         self.save_layout(layout)
 

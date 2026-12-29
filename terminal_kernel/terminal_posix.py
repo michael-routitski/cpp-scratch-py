@@ -44,7 +44,8 @@ ESCAPE_SHORTCUTS = {
     "\x03": "copy", "[99;7u": "copy", "[27;7;99~": "copy",
     "\x16": "paste", "[118;7u": "paste", "[27;7;118~": "paste",
 }
-MOUSE_CLICK = curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED
+MOUSE_DOUBLE_CLICK = getattr(curses, "BUTTON1_DOUBLE_CLICKED", 0)
+MOUSE_CLICK = getattr(curses, "BUTTON1_CLICKED", 0)
 WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
 WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0)
 CONTROL_KEYS = {
@@ -70,7 +71,7 @@ def open_terminal():
         if hasattr(curses, "set_escdelay"):
             curses.set_escdelay(ESCAPE_DELAY_MS)
         if hasattr(curses, "mousemask"):
-            curses.mousemask(MOUSE_CLICK | WHEEL_UP | WHEEL_DOWN)
+            curses.mousemask(MOUSE_CLICK | MOUSE_DOUBLE_CLICK | WHEEL_UP | WHEEL_DOWN)
         yield PosixTerminal(window, initialize_styles())
     finally:
         window.keypad(False)
@@ -225,6 +226,8 @@ def read_mouse() -> Click | Wheel | None:
         return Wheel(row, column, -1)
     if buttons & WHEEL_DOWN:
         return Wheel(row, column, 1)
+    if buttons & MOUSE_DOUBLE_CLICK:
+        return Click(row, column, double=True)
     if buttons & MOUSE_CLICK:
         return Click(row, column)
     return None
