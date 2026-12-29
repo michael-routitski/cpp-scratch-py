@@ -37,7 +37,7 @@ def highlight_line(line: str, directive: bool | None = None) -> Row:
     if directive is None:
         directive = line.lstrip().startswith("#")
     if directive:
-        return (Span(line, Style.DIRECTIVE),)
+        return highlight_directive(line)
     spans = []
     end = 0
     for match in TOKEN_PATTERN.finditer(line):
@@ -47,6 +47,37 @@ def highlight_line(line: str, directive: bool | None = None) -> Row:
         end = match.end()
     if end < len(line):
         spans.append(Span(line[end:], Style.CONTENT))
+    return tuple(spans)
+
+
+def highlight_directive(line: str) -> Row:
+    """Keep preprocessor text magenta while preserving strings and comments."""
+    spans = []
+    start = index = 0
+    while index < len(line):
+        if line.startswith("//", index):
+            if index > start:
+                spans.append(Span(line[start:index], Style.DIRECTIVE))
+            spans.append(Span(line[index:], Style.COMMENT))
+            return tuple(spans)
+        if line[index] != '"':
+            index += 1
+            continue
+        if index > start:
+            spans.append(Span(line[start:index], Style.DIRECTIVE))
+        end = index + 1
+        while end < len(line):
+            if line[end] == "\\":
+                end += 2
+            elif line[end] == '"':
+                end += 1
+                break
+            else:
+                end += 1
+        spans.append(Span(line[index:end], Style.STRING))
+        index = start = end
+    if start < len(line):
+        spans.append(Span(line[start:], Style.DIRECTIVE))
     return tuple(spans)
 
 
@@ -136,6 +167,7 @@ def find_matching_bracket(lines: list[str] | tuple[str, ...], position: Position
 def code_characters(lines: list[str] | tuple[str, ...]):
     """Yield source characters outside C++ strings and comments."""
     in_string = False
+    in_char = False
     in_block_comment = False
     for row, line in enumerate(lines):
         column = 0
@@ -149,17 +181,20 @@ def code_characters(lines: list[str] | tuple[str, ...]):
                 else:
                     column += 1
                 continue
-            if in_string:
+            if in_string or in_char:
                 if character == "\\":
                     column += 2
-                elif character == '"':
-                    in_string = False
+                elif (in_string and character == '"') or (in_char and character == "'"):
+                    in_string = in_char = False
                     column += 1
                 else:
                     column += 1
                 continue
             if character == '"':
                 in_string = True
+                column += 1
+            elif character == "'":
+                in_char = True
                 column += 1
             elif character == "/" and following == "/":
                 break
