@@ -16,6 +16,7 @@ class ProcessResult:
     output: bytes = b""
     error: str = ""
     truncated: bool = False
+    returncode: int | None = None
 
 
 class PosixProcesses:
@@ -60,15 +61,15 @@ def capture_output(process, deadline: float, timeout: float, limit: int, cancel:
         selector.register(fd, selectors.EVENT_READ)
         while True:
             if cancel.is_set():
-                return ProcessResult(bytes(output), "cancelled", truncated)
+                return ProcessResult(bytes(output), "cancelled", truncated, process.poll())
             remaining = deadline - monotonic()
             if remaining <= 0:
-                return ProcessResult(bytes(output), f"timed out after {timeout:g}s", truncated)
+                return ProcessResult(bytes(output), f"timed out after {timeout:g}s", truncated, process.poll())
             wait = min(remaining, 0.05)
             if not selector.get_map():
                 code = process.poll()
                 if code is not None:
-                    return ProcessResult(bytes(output), exit_error(code), truncated)
+                    return ProcessResult(bytes(output), exit_error(code), truncated, code)
                 cancel.wait(wait)
                 continue
             if selector.select(wait):

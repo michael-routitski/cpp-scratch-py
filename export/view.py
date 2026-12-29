@@ -1,12 +1,15 @@
-"""Edit the export path and prepare footer controls, feedback, and caret."""
+"""Edit the export directory-or-file path and prepare footer controls, feedback, and caret."""
 
 from config.settings import PATH_GUTTER
 from application.control_rows import ControlRow
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Span, Style
 
-SAVE = Control("save", "[Save]")
-EXPORT_HEADER = "Export md to dir "
+EXPORT_MD = Control("export_md", "[Export MD]")
+SAVE_CPP = Control("save_cpp", "[Save CPP]")
+# Compatibility alias for callers that treated the former Save button as Export MD.
+SAVE = EXPORT_MD
+EXPORT_HEADER = "Save/Export "
 
 
 class ExportView:
@@ -37,7 +40,7 @@ class ExportView:
 
     def header(self) -> ControlRow:
         feedback = f"  {self.feedback}" if self.feedback else ""
-        return ControlRow(EXPORT_HEADER, (SAVE,), fixed_text=feedback)
+        return ControlRow(EXPORT_HEADER, (EXPORT_MD, SAVE_CPP), fixed_text=feedback)
 
     def field(self, width: int, focused: bool = False):
         path_width = width - len(PATH_GUTTER)

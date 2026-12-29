@@ -11,10 +11,12 @@ class ResultBuffer(TextViewport):
         super().__init__()
         self.command = ""
         self.success = None
+        self.result = None
         self.source = ""
         self.error_location: SourceErrorLocation | None = None
 
     def update(self, result):
+        self.result = result
         self.command = result.command
         self.success = result.success
         self.source = result.source
@@ -27,12 +29,19 @@ class ResultBuffer(TextViewport):
         return fit_row((Span(" " * margin, style), Span("Output", style), Span(command, style)), width, fill=style)
 
     def status(self, width: int, margin: int = 0, focused: bool = False):
-        if self.success is None:
-            text, style = "", Style.NORMAL
-        else:
-            text, style = ("Output", Style.SUCCESS) if self.success else ("Error", Style.ERROR)
-        gutter_style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
-        return (
-            *fit_row((Span(" " * margin, gutter_style),), margin),
-            *fit_row((Span(text, style),), width - margin),
-        )
+        text, style = status_strip(self.result)
+        return fit_row((Span(" " * margin, style), Span(text, style)), width, fill=style)
+
+
+def status_strip(result):
+    """Classify the completed run for the full-width output status strip."""
+    if result is None:
+        return "", Style.NORMAL
+    if result.success:
+        if result.build_warnings or any("warning" in line.lower() for line in result.output):
+            return "BUILD WARNINGS", Style.STATUS_WARNING
+        return "SUCCESS", Style.STATUS_SUCCESS
+    if result.program_executed or result.stage == "Execution":
+        code = "?" if result.exit_code is None else str(result.exit_code)
+        return f"ERROR (code {code})", Style.STATUS_ERROR
+    return "BUILD FAILED", Style.STATUS_ERROR
