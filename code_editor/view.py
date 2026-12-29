@@ -24,6 +24,7 @@ def source_controls(editor, can_run: bool, editable: bool = True) -> tuple[Contr
         Control("paste", "[Paste]", editable and editor.copied_text is not None),
         Control("undo", "[Undo]", editable and bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", editable and bool(editor.history.redo_stack)),
+        Control("format", "[Format]", editable),
     )
 
 

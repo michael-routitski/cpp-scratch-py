@@ -58,7 +58,6 @@ class Application:
         self.run_request = None
         self.inventory_job = None
         self.mirror_run_pending = False
-
     def run(self) -> None:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="cpp-scratch") as worker:
             self.inventory_job = worker.submit(
@@ -68,7 +67,6 @@ class Application:
                 self.event_loop(worker)
             finally:
                 self.cancel.set()
-
     def event_loop(self, worker) -> None:
         page = None
         dirty = True
@@ -265,6 +263,8 @@ class Application:
         elif action in ("undo", "redo"):
             if not self.mirror.connected:
                 self.editor.apply_history(action)
+        elif action == "format" and not self.mirror.connected:
+            self.editor.format_source()
         elif action == "reset":
             if not self.mirror.connected:
                 self.editor.reset()

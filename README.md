@@ -26,7 +26,7 @@ The terminal needs at least 40 columns and 12 rows. Source and Assembly share th
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options.
 
-The source buffer opens with the runnable template from `config/template.cpp`. **Reset** reloads the template, **Clear** empties the buffer, and **Run** builds and runs the current source. The bottom status bar lists the keyboard shortcuts.
+The source buffer opens with the runnable template from `config/template.cpp`. **Reset** reloads the template, **Clear** empties the buffer, **Format** applies the built-in whitespace and brace indentation pass, and **Run** builds and runs the current source. The bottom status bar lists the keyboard shortcuts.
 
 Hold Shift while using the arrow keys to select source text, including selections spanning multiple lines. **Copy** and **Cut** operate on the selected text. **Paste** replaces an active selection or inserts at the caret. Cut and Paste can be undone.
 
@@ -44,6 +44,7 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Select source text | Shift + Arrow keys |
 | Resize the shared pane boundaries | Shift + Alt + Arrow or Shift + Ctrl + Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
+| Format source | **Format** in the Source header |
 | Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
 | Build and run | F5 |
 | Scroll Assembly, Output, or Includes | Arrows, Page Up / Page Down, Home / End |

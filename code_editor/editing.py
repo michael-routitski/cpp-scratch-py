@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from code_editor.buffer import Position, SourceBuffer
+from code_editor.formatter import format_source
 from code_editor.history import Edit, EditHistory
 from code_editor.includes import inspect_includes
 from config.settings import TAB_WIDTH, get_source_template
@@ -44,6 +45,18 @@ class Editor:
 
     def clear(self) -> None:
         self.replace_source("")
+
+    def format_source(self) -> bool:
+        """Format the complete buffer as one undoable source edit."""
+        formatted = format_source(self.buffer.text)
+        if formatted == self.buffer.text:
+            return False
+        caret = self.buffer.caret
+        new_lines = formatted.split("\n")
+        after = Position(min(caret.row, len(new_lines) - 1), min(caret.column, len(new_lines[min(caret.row, len(new_lines) - 1)])))
+        end = Position(len(self.buffer.lines) - 1, len(self.buffer.lines[-1]))
+        self.replace(Position(), end, formatted, caret=after)
+        return True
 
     def insert_include(self, name: str) -> None:
         includes = inspect_includes(self.buffer.text)
