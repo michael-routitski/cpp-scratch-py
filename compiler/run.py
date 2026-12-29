@@ -58,47 +58,25 @@ def execute_stages(request, files, processes, directory, cancel) -> RunResult:
     command = processes.quote(argv) if not cancel.is_set() else ""
     build = build_executable(processes, argv, directory, output.remaining, cancel)
     output.collect(build)
-    build_warnings = contains_warning(build.output)
     if build.error:
-        return completed(
-            request, command, "Build", output, build.error,
-            exit_code=build.returncode, build_warnings=build_warnings,
-        )
+        return completed(request, command, "Build", output, build.error)
 
     assembly_result = generate_assembly(processes, request, directory, output.remaining, cancel)
     output.collect(assembly_result)
-    build_warnings |= contains_warning(assembly_result.output)
     if assembly_result.error:
-        return completed(
-            request, command, "Assembly", output, assembly_result.error,
-            exit_code=assembly_result.returncode, build_warnings=build_warnings,
-        )
+        return completed(request, command, "Assembly", output, assembly_result.error)
     try:
         assembly = read_assembly_lines(files, directory)
     except OSError as error:
-        return completed(request, command, "Assembly", output, str(error), build_warnings=build_warnings)
+        return completed(request, command, "Assembly", output, str(error))
 
     program = processes.execute(
         (str(directory / "main"),), directory, PROGRAM_TIMEOUT, output.remaining, cancel,
     )
     output.collect(program)
-    return completed(
-        request, command, "Execution", output, program.error, assembly,
-        exit_code=program.returncode, program_executed=True, build_warnings=build_warnings,
-    )
+    return completed(request, command, "Execution", output, program.error, assembly)
 
 
-def completed(
-    request, command, stage, output, error, assembly=(), *, exit_code=None,
-    program_executed=False, build_warnings=False,
-) -> RunResult:
+def completed(request, command, stage, output, error, assembly=()) -> RunResult:
     diagnostic = f"{stage}: {error}" if error else ""
-    return RunResult(
-        request.source, command, not error, stage, assembly, output.lines(diagnostic),
-        exit_code, program_executed, build_warnings,
-    )
-
-
-def contains_warning(data: bytes) -> bool:
-    """Detect compiler warnings before executable output is collected."""
-    return "warning" in clean_output(data).lower()
+    return RunResult(request.source, command, not error, stage, assembly, output.lines(diagnostic))

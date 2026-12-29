@@ -119,7 +119,7 @@ class IncludePickerTests(unittest.TestCase):
         output_row = page.frame.rows[layout.output.row]
         include_row = page.frame.rows[layout.includes.row]
         self.assertEqual(output_row[0], Span("  1 ", Style.GUTTER_INACTIVE))
-        self.assertEqual(include_row[layout.includes_gutter], Span("  ", Style.NORMAL))
+        self.assertEqual(include_row[layout.includes_gutter], Span("  ", Style.CONTENT))
         self.assertEqual(layout.output_text.column, layout.output.column + layout.output_gutter)
         self.assertEqual(layout.includes_text.column, layout.includes.column + layout.includes_gutter)
 
@@ -182,7 +182,7 @@ class SourceDiagnosticTests(unittest.TestCase):
         app.publish_result(RunResult(source, "g++", False, "Build", output=("main.cpp:2:3: error",)))
         page = app.compose_screen()
         source_row = page.frame.rows[page.layout.source.row + 1]
-        self.assertIn(Span("  ", Style.NORMAL), source_row)
+        self.assertIn(Span("  ", Style.CONTENT), source_row)
         self.assertIn(Span("bad", Style.ERROR_LINE), source_row)
 
         app.editor.key(Key("text", "x"), page.layout.source.height)
@@ -199,7 +199,7 @@ class AssemblyHighlightTests(unittest.TestCase):
         self.assertIn(Span("%eax", Style.DIRECTIVE), spans)
         self.assertIn(Span("# immediate $1 and register %rax", Style.ASM_COMMENT), spans)
         self.assertEqual(highlight_assembly("main:"), (Span("main:", Style.BRACE),))
-        self.assertTrue(all(span.style == Style.NORMAL for span in highlight_assembly('.string "# $1 %eax"')))
+        self.assertTrue(all(span.style == Style.CONTENT for span in highlight_assembly('.string "# $1 %eax"')))
 
 
 if __name__ == "__main__":

@@ -1,9 +1,13 @@
 """Prepare the source viewport, syntax styles, caret, and editor controls."""
 
-from functools import lru_cache
-from itertools import groupby
-
 from code_editor.buffer import Position
+from code_editor.highlight import (
+    find_matching_bracket,
+    highlight_error_suffix,
+    highlight_line,
+    highlight_matching_bracket,
+    highlight_selection,
+)
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Control, Cursor, Span, Style
 from application.viewport import fade_overflow
@@ -21,60 +25,6 @@ def source_controls(editor, can_run: bool, editable: bool = True) -> tuple[Contr
         Control("undo", "[Undo]", editable and bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", editable and bool(editor.history.redo_stack)),
     )
-
-
-def character_style(character: str) -> Style:
-    if character in "()":
-        return Style.PARENTHESIS
-    if character in "{}":
-        return Style.BRACE
-    return Style.NORMAL
-
-
-@lru_cache(maxsize=256)
-def highlight_line(line: str):
-    if line.lstrip().startswith("#"):
-        return (Span(line, Style.DIRECTIVE),)
-    return tuple(Span("".join(group), style) for style, group in groupby(line, character_style))
-
-
-def highlight_error_suffix(spans, column: int):
-    """Overlay the error background from a source character through the line end."""
-    result = []
-    offset = 0
-    for span in spans:
-        end = offset + len(span.text)
-        if end <= column:
-            result.append(span)
-        elif offset >= column:
-            result.append(Span(span.text, Style.ERROR_LINE))
-        else:
-            split = column - offset
-            result.extend((Span(span.text[:split], span.style), Span(span.text[split:], Style.ERROR_LINE)))
-        offset = end
-    return tuple(span for span in result if span.text)
-
-
-def highlight_selection(spans, start: int, end: int):
-    """Apply the selection style to a character interval while preserving text."""
-    result = []
-    offset = 0
-    for span in spans:
-        span_end = offset + len(span.text)
-        if span_end <= start or offset >= end:
-            result.append(span)
-        else:
-            before = max(0, start - offset)
-            selected_start = min(len(span.text), before)
-            selected_end = min(len(span.text), max(0, end - offset))
-            if selected_start:
-                result.append(Span(span.text[:selected_start], span.style))
-            if selected_end > selected_start:
-                result.append(Span(span.text[selected_start:selected_end], Style.SELECTION))
-            if selected_end < len(span.text):
-                result.append(Span(span.text[selected_end:], span.style))
-        offset = span_end
-    return tuple(span for span in result if span.text)
 
 
 class EditorView:
@@ -107,11 +57,12 @@ class EditorView:
         self.clamp_top(len(lines), height)
         if self._scroll_revision != editor.revision:
             self.keep_caret_visible(lines, caret, column, width, height)
-        key = editor.revision, editor.selection_range, self.top, self.left, width, height, error_location
+        matching = find_matching_bracket(lines, caret)
+        key = editor.revision, editor.selection_range, self.top, self.left, width, height, error_location, matching
         if key != self._key:
             rows = tuple(
                 fit_row(
-                    self.render_line(lines, row, error_location, editor.selection_range),
+                    self.render_line(lines, row, error_location, editor.selection_range, matching),
                     width, self.left,
                 )
                 for row in range(self.top, self.top + height)
@@ -122,7 +73,7 @@ class EditorView:
         cursor = Cursor(row, column) if 0 <= row < height and 0 <= column < width else None
         return self._rows, cursor
 
-    def render_line(self, lines, row, error_location, selection):
+    def render_line(self, lines, row, error_location, selection, matching=None):
         if row >= len(lines):
             return ()
         spans = highlight_line(lines[row])
@@ -135,6 +86,8 @@ class EditorView:
                 selected_end = end.column if row == end.row else len(lines[row])
                 if selected_start < selected_end:
                     spans = highlight_selection(spans, selected_start, selected_end)
+        if matching is not None and row == matching.row:
+            spans = highlight_matching_bracket(spans, matching.column)
         return spans
 
     def place_caret(self, editor, row: int, column: int) -> None:

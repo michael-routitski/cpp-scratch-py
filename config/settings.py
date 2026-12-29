@@ -93,6 +93,13 @@ class Style(Enum):
     OVERFLOW_STRONG = auto()
     SUCCESS = auto()
     ERROR = auto()
+    CONTENT = auto()
+    COMMENT = auto()
+    KEYWORD = auto()
+    TYPE = auto()
+    STRING = auto()
+    SEMICOLON = auto()
+    MATCHING_BRACKET = auto()
     STATUS_SUCCESS = auto()
     STATUS_ERROR = auto()
     STATUS_WARNING = auto()
@@ -114,6 +121,7 @@ class Color(Enum):
     # Terminal palette indices ordered by 256-, 16-, and 8-color support.
     DEFAULT = (-1, -1, -1)
     WHITE = (231, 15, 7)
+    CONTENT = (250, 8, 7)
     PANE_ACTIVE = (236, 8, 0)
     PANE_INACTIVE = (234, 0, 0)
     GUTTER_TEXT = (250, 7, 7)
@@ -124,6 +132,8 @@ class Color(Enum):
     GREEN = (2, 2, 2)
     RED = (1, 1, 1)
     ERROR_BACKGROUND = (52, 1, 1)
+    TYPE = (153, 14, 6)
+    STRING = (149, 10, 3)
     SUCCESS_BACKGROUND = (28, 2, 2)
     WARNING_BACKGROUND = (208, 3, 3)
     MAGENTA = (5, 5, 5)
@@ -158,10 +168,10 @@ APPEARANCES = {
     Style.MENU_INACTIVE: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
     Style.OVERFLOW_SOFT: Appearance(Color.OVERFLOW_SOFT),
     Style.OVERFLOW_STRONG: Appearance(Color.OVERFLOW_STRONG, dim_fallback=True),
-    Style.DIRECTIVE: Appearance(Color.MAGENTA),
-    Style.PARENTHESIS: Appearance(Color.CYAN, bold=True),
-    Style.BRACE: Appearance(Color.YELLOW, bold=True),
-    Style.ASM_COMMENT: Appearance(Color.OVERFLOW_SOFT, dim_fallback=True),
+    Style.DIRECTIVE: Appearance(Color.MAGENTA, dim_fallback=True),
+    Style.PARENTHESIS: Appearance(Color.CYAN, bold=True, dim_fallback=True),
+    Style.BRACE: Appearance(Color.YELLOW, bold=True, dim_fallback=True),
+    Style.ASM_COMMENT: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
     Style.ERROR_LINE: Appearance(Color.WHITE, Color.ERROR_BACKGROUND),
     Style.RUN_ACTIVE: Appearance(Color.GREEN, Color.PANE_ACTIVE, bold=True),
     Style.RESET_ACTIVE: Appearance(Color.YELLOW, Color.PANE_ACTIVE, bold=True),
@@ -172,6 +182,13 @@ APPEARANCES = {
     Style.SELECTION: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
+    Style.CONTENT: Appearance(Color.CONTENT),
+    Style.COMMENT: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
+    Style.KEYWORD: Appearance(Color.YELLOW, bold=True, dim_fallback=True),
+    Style.TYPE: Appearance(Color.TYPE, bold=True, dim_fallback=True),
+    Style.STRING: Appearance(Color.STRING, dim_fallback=True),
+    Style.SEMICOLON: Appearance(Color.WHITE, bold=True),
+    Style.MATCHING_BRACKET: Appearance(Color.WHITE, bold=True),
     Style.STATUS_SUCCESS: Appearance(Color.WHITE, Color.SUCCESS_BACKGROUND, bold=True),
     Style.STATUS_ERROR: Appearance(Color.WHITE, Color.ERROR_BACKGROUND, bold=True),
     Style.STATUS_WARNING: Appearance(Color.WHITE, Color.WARNING_BACKGROUND, bold=True),

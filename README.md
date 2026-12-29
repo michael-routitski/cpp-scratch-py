@@ -30,6 +30,8 @@ The source buffer opens with the runnable template from `config/template.cpp`. *
 
 Hold Shift while using the arrow keys to select source text, including selections spanning multiple lines. **Copy** and **Cut** operate on the selected text. **Paste** replaces an active selection or inserts at the caret. Cut and Paste can be undone.
 
+Source highlighting uses a shared slightly dimmed content color for ordinary text across all body panes. Comments are dimmed, C++ keywords are bold yellow, built-in types are bold light blue, string literals are lime green, semicolons are bold white, and the matching closing bracket is bold white when the caret is on an opening bracket.
+
 ## Controls
 
 | Action | Key |

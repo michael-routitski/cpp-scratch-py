@@ -24,9 +24,9 @@ def highlight_assembly(line: str) -> Row:
     end = 0
     for match in ASSEMBLY_TOKEN.finditer(line):
         if match.start() > end:
-            spans.append(Span(line[end:match.start()]))
-        spans.append(Span(match.group(), TOKEN_STYLES.get(match.lastgroup, Style.NORMAL)))
+            spans.append(Span(line[end:match.start()], Style.CONTENT))
+        spans.append(Span(match.group(), TOKEN_STYLES.get(match.lastgroup, Style.CONTENT)))
         end = match.end()
     if end < len(line):
-        spans.append(Span(line[end:]))
+        spans.append(Span(line[end:], Style.CONTENT))
     return tuple(spans)

@@ -72,4 +72,4 @@ class TextViewport:
         return self._rows
 
     def line_spans(self, line: str) -> Row:
-        return (Span(line),)
+        return (Span(line, Style.CONTENT),)

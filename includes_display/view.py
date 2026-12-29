@@ -76,7 +76,7 @@ class IncludesView:
     def rows(self, width: int, height: int, focused: bool):
         self.clamp(height)
         if not self.entries:
-            return (fit_row((Span("  No remaining headers"),), width),) + (fit_row((), width),) * (height - 1)
+            return (fit_row((Span("  No remaining headers", Style.CONTENT),), width),) + (fit_row((), width),) * (height - 1)
         rows = tuple(
             fit_row(self.entry_spans(index, focused), width)
             for index in range(self.top, self.top + height)
@@ -91,8 +91,8 @@ class IncludesView:
         name = f"<{entry.name}>"
         padding = " " * (self.name_width - len(entry.name))
         return (
-            Span(f"{marker} "), Span(name, Style.DIRECTIVE), Span(padding),
-            Span(f"  {entry.description}"),
+            Span(f"{marker} ", Style.CONTENT), Span(name, Style.DIRECTIVE), Span(padding, Style.CONTENT),
+            Span(f"  {entry.description}", Style.CONTENT),
         )
 
     def visible_names(self, height: int):
