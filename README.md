@@ -22,11 +22,20 @@ The installer copies the runtime to `~/.local/bin/scratch-cpp-py` and creates th
 
 You can run from the checkout with `python3 main.py`. To remove the installed app directory and launcher, run `./uninstall.sh` from the checkout.
 
+To open an existing C++ file in the editable Source pane, or open it in read-only Mirror mode, run:
+
+```sh
+scpp path/to/example.cpp
+scpp path/to/example.cpp --mirror
+```
+
+The path must name a readable UTF-8 `.cpp` file. Relative paths are resolved from the launch directory; quote paths containing spaces. An explicitly supplied file takes precedence over the saved Source buffer. Without `--mirror` it is an editable copy: use Export to save it. With `--mirror`, subsequent external saves are watched and run automatically. `--mirror` by itself is ignored.
+
 The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes, with their headers at terminal row 0. Output and Includes share the row below it. Both splits are 50/50. Source, Assembly, Output and Includes have numbered gutters. The bottom footer is split with Mirror on the left below Output and Markdown Export on the right below Includes, followed by a modal footer bar.
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options. Compiler listings and option checkboxes share one line in the default footer mode, separated by `|`.
 
-The source buffer opens with the runnable template from `config/template.cpp`. **Reset** reloads the template, **Clear** empties the buffer, **Format** applies the built-in whitespace and brace indentation pass, and **Run** builds and runs the current source. The bottom footer defaults to compiler options and can show help or the application path.
+The source buffer opens with the previous saved Source, or the runnable template from `config/template.cpp` when none exists, unless a file is supplied on the command line. **Reset** reloads the template, **Clear** empties the buffer, **Format** applies the built-in whitespace and brace indentation pass, and **Run** builds and runs the current source. The bottom footer defaults to compiler options and can show help or the application path.
 
 Hold Shift while using the arrow keys to select source text, including selections spanning multiple lines. **Copy** and **Cut** operate on the selected text. **Paste** replaces an active selection or inserts at the caret. Cut and Paste can be undone.
 
