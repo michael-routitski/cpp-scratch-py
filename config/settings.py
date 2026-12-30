@@ -23,6 +23,10 @@ ESCAPE_DELAY_MS = 25
 PATH_GUTTER = " > "
 TEMPLATE_SOURCE_PATH = Path(__file__).with_name("template.cpp")
 INCLUDES_CSV_PATH = Path(__file__).with_name("includes.csv")
+ASM_COMMENTS_PATH = Path(__file__).with_name("assembly_comments.csv")
+ASM_COMMENT_COLUMN = 40
+ASM_COMMENT_MIN_LENGTH = 32
+ASM_COMMENT_MAX_LENGTH = 64
 INCLUDE_CATEGORIES = ("numerics", "strings", "STL", "IO")
 MAX_INCLUDE_DESCRIPTION = 32
 

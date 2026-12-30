@@ -1,5 +1,6 @@
 """Coordinate terminal input, background compiler jobs, pane state, and export."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from threading import Event
@@ -133,6 +134,7 @@ class Application:
             changed = True
         return changed
     def publish_result(self, result: RunResult) -> None:
+        result = replace(result, assembly=self.assembly.annotate(result.assembly))
         self.result = result
         self.assembly.replace(result.assembly)
         self.output.update(result)

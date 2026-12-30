@@ -1,0 +1,110 @@
+instruction,comment
+movb,Copy a byte from the source to the destination
+movw,Copy a word from the source to the destination
+movl,Copy a 32-bit value from source to destination
+movq,Copy a 64-bit value from source to destination
+movabsq,Move a full-width immediate or absolute address
+movzbl,Zero-extend a byte to a 32-bit destination
+movzbq,Zero-extend a byte to a 64-bit destination
+movzwl,Zero-extend a word to a 32-bit destination
+movzwq,Zero-extend a word to a 64-bit destination
+movsbl,Sign-extend a byte to a 32-bit destination
+movsbq,Sign-extend a byte to a 64-bit destination
+movswl,Sign-extend a word to a 32-bit destination
+movswq,Sign-extend a word to a 64-bit destination
+movslq,Sign-extend a 32-bit value to 64 bits
+leal,Calculate an effective address in 32 bits
+leaq,Calculate an effective address in 64 bits
+pushq,Push a 64-bit operand onto the stack
+popq,Pop a 64-bit value from the stack
+addb,Add the source byte to the destination byte
+addw,Add the source word to the destination word
+addl,Add the 32-bit source to the destination
+addq,Add the 64-bit source to the destination
+subb,Subtract the source byte from the destination
+subw,Subtract the source word from the destination
+subl,Subtract the 32-bit source from the destination
+subq,Subtract the 64-bit source from the destination
+imull,Multiply signed operands using 32-bit arithmetic
+imulq,Multiply signed operands using 64-bit arithmetic
+mull,Multiply unsigned operands using 32-bit arithmetic
+mulq,Multiply unsigned operands using 64-bit arithmetic
+idivl,Divide signed values using 32-bit operands
+idivq,Divide signed values using 64-bit operands
+divl,Divide unsigned values using 32-bit operands
+divq,Divide unsigned values using 64-bit operands
+negb,Negate a byte using two's-complement arithmetic
+negw,Negate a word using two's-complement arithmetic
+negl,Negate a 32-bit value using two's complement
+negq,Negate a 64-bit value using two's complement
+incl,Increment a 32-bit operand and update flags
+incq,Increment a 64-bit operand and update flags
+decl,Decrement a 32-bit operand and update flags
+decq,Decrement a 64-bit operand and update flags
+andb,Apply bitwise AND to the byte operands
+andl,Apply bitwise AND to the 32-bit operands
+andq,Apply bitwise AND to the 64-bit operands
+orb,Apply bitwise OR to the byte operands
+orl,Apply bitwise OR to the 32-bit operands
+orq,Apply bitwise OR to the 64-bit operands
+xorb,Apply bitwise XOR to the byte operands
+xorl,Apply bitwise XOR to the 32-bit operands
+xorq,Apply bitwise XOR to the 64-bit operands
+notb,Invert every bit in the destination byte
+notl,Invert every bit in the 32-bit destination
+notq,Invert every bit in the 64-bit destination
+shlb,Shift the destination byte left by the count
+shll,Shift the 32-bit destination left by the count
+shlq,Shift the 64-bit destination left by the count
+salb,Shift the destination byte left by the count
+sall,Shift the 32-bit destination left by the count
+salq,Shift the 64-bit destination left by the count
+shrb,Shift the destination byte right inserting zeros
+shrl,Shift the 32-bit destination right inserting zeros
+shrq,Shift the 64-bit destination right inserting zeros
+sarb,Shift the destination byte right preserving sign
+sarl,Shift the 32-bit destination right preserving sign
+sarq,Shift the 64-bit destination right preserving sign
+cmpb,Compare byte operands and update condition flags
+cmpw,Compare word operands and update condition flags
+cmpl,Compare 32-bit operands and update condition flags
+cmpq,Compare 64-bit operands and update condition flags
+testb,AND byte operands to update flags without storing
+testw,AND word operands to update flags without storing
+testl,AND 32-bit operands to update flags without storing
+testq,AND 64-bit operands to update flags without storing
+cmovnsq,Copy the 64-bit source if the sign flag is clear
+cmovel,Copy the 32-bit source if the zero flag is set
+cmoveq,Copy the 64-bit source if the zero flag is set
+cmovnel,Copy the 32-bit source if the zero flag is clear
+cmovneq,Copy the 64-bit source if the zero flag is clear
+sete,Set the byte if the zero condition is satisfied
+setne,Set the byte if the nonzero condition is satisfied
+setl,Set the byte if the signed less-than condition holds
+setg,Set the byte if the signed greater-than condition holds
+setb,Set the byte if the unsigned below condition holds
+seta,Set the byte if the unsigned above condition holds
+jmp,Jump unconditionally to the specified target
+je,Jump to the target if the zero flag is set
+jne,Jump to the target if the zero flag is clear
+jz,Jump to the target if the zero flag is set
+jnz,Jump to the target if the zero flag is clear
+js,Jump to the target if the sign flag is set
+jns,Jump to the target if the sign flag is clear
+jl,Jump if the signed comparison was less than
+jle,Jump if the signed comparison was less or equal
+jg,Jump if the signed comparison was greater than
+jge,Jump if the signed comparison was greater or equal
+jb,Jump if the unsigned comparison was below
+jbe,Jump if the unsigned comparison was below or equal
+ja,Jump if the unsigned comparison was above
+jae,Jump if the unsigned comparison was above or equal
+call,Call a function and save the return address
+callq,Call a function and save the return address
+ret,Return control to the saved caller address
+retq,Return control to the saved caller address
+leave,Restore the previous stack frame before returning
+nop,Perform no operation and continue execution
+cltq,Sign-extend the 32-bit accumulator into 64 bits
+cqto,Sign-extend the accumulator into the high register
+ud2,Raise an invalid-opcode exception deliberately

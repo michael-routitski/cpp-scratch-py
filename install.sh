@@ -36,7 +36,7 @@ stage_runtime() {
         mkdir -- "$work_dir/app/$package"
         cp -- "$source_dir/$package/"*.py "$work_dir/app/$package/"
     done
-    cp -- "$source_dir/config/template.cpp" "$source_dir/config/includes.csv" "$work_dir/app/config/"
+    cp -- "$source_dir/config/template.cpp" "$source_dir/config/includes.csv" "$source_dir/config/assembly_comments.csv" "$work_dir/app/config/"
     : > "$work_dir/app/$marker"
 }
 

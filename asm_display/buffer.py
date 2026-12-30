@@ -2,11 +2,19 @@
 
 from application.viewport import TextViewport
 from asm_display.highlight import highlight_assembly
+from asm_display.postprocess import load_instruction_comments, annotate_assembly
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
 
 
 class AssemblyBuffer(TextViewport):
+    def __init__(self):
+        super().__init__()
+        self.instruction_comments = load_instruction_comments()
+
+    def annotate(self, lines):
+        return annotate_assembly(lines, self.instruction_comments)
+
     def header_title(self, running: bool) -> str:
         return "Assembly" + ("  Running..." if running else "")
 
