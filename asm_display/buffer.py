@@ -1,7 +1,7 @@
 """Prepare read-only assembly lines and maintain their independent viewport."""
 
 from application.viewport import TextViewport
-from asm_display.highlight import highlight_assembly
+from asm_display.highlight import find_function_names, highlight_assembly
 from asm_display.postprocess import load_instruction_comments, annotate_assembly
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Span, Style
@@ -11,6 +11,11 @@ class AssemblyBuffer(TextViewport):
     def __init__(self):
         super().__init__()
         self.instruction_comments = load_instruction_comments()
+        self.function_names = frozenset()
+
+    def replace(self, lines):
+        self.function_names = find_function_names(lines)
+        super().replace(lines)
 
     def annotate(self, lines):
         return annotate_assembly(lines, self.instruction_comments)
@@ -24,4 +29,4 @@ class AssemblyBuffer(TextViewport):
         return fit_row((Span(" " * margin, style), Span(title, style)), width, fill=style)
 
     def line_spans(self, line):
-        return highlight_assembly(line)
+        return highlight_assembly(line, self.function_names)
