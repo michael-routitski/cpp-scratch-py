@@ -26,16 +26,30 @@ def find_function_names(lines) -> frozenset[str]:
     return frozenset(match.group(1) for line in lines if (match := FUNCTION_TYPE.match(line)))
 
 
-def structural_span(line, function_names):
+def first_function_rows(lines, function_names):
+    """Find each function's first declaration or definition in the full buffer."""
+    names = set(function_names)
+    if any((match := FUNCTION_LABEL.match(line)) and match.group(1) == "main" for line in lines):
+        names.add("main")
+    seen, rows = set(), set()
+    for index, line in enumerate(lines):
+        match = FUNCTION_REFERENCE.match(line) or FUNCTION_LABEL.match(line)
+        if match and match.group(1) in names and match.group(1) not in seen:
+            seen.add(match.group(1))
+            rows.add(index)
+    return frozenset(rows)
+
+
+def structural_span(line, function_names, highlight_function):
     """Identify a declaration, definition, boundary, or instruction at line start."""
     match = BOUNDARY.match(line)
     if match:
         return match.start(1), match.end(1), Style.BRACE
     match = FUNCTION_REFERENCE.match(line)
-    if match and match.group(1) in function_names:
+    if highlight_function and match and (match.group(1) in function_names or match.group(1) == "main"):
         return match.start(1), match.end(1), Style.BRACE
     match = FUNCTION_LABEL.match(line)
-    if match and (match.group(1) in function_names or match.group(1) == "main"):
+    if highlight_function and match and (match.group(1) in function_names or match.group(1) == "main"):
         return match.start(1), match.end(), Style.BRACE
     match = INSTRUCTION.match(line)
     if match:
@@ -44,10 +58,10 @@ def structural_span(line, function_names):
 
 
 @lru_cache(maxsize=256)
-def highlight_assembly(line: str, function_names: frozenset[str] = frozenset()) -> Row:
+def highlight_assembly(line: str, function_names: frozenset[str] = frozenset(), highlight_function: bool = True) -> Row:
     ranges = [(m.start(), m.end(), TOKEN_STYLES.get(m.lastgroup, Style.CONTENT))
               for m in ASSEMBLY_TOKEN.finditer(line)]
-    special = structural_span(line, function_names)
+    special = structural_span(line, function_names, highlight_function)
     if special:
         ranges.append(special)
     spans = []

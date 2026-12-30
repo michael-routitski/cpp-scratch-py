@@ -42,6 +42,31 @@ class AssemblyColorTests(unittest.TestCase):
         buffer.replace((".globl example", ".type example, @object", "example:"))
         self.assertNotIn(Style.BRACE, {span.style for span in buffer.line_spans(buffer.lines[0])})
 
+    def test_each_function_is_highlighted_once_in_full_buffer_order(self):
+        lines = (".globl example", ".globl example", ".type example, @function", "example:",
+                 ".cfi_startproc", "retq", ".cfi_endproc", ".globl main", ".type main, @function", "main:")
+        buffer = AssemblyBuffer()
+        buffer.replace(lines)
+        for index, line in enumerate(lines):
+            spans = buffer.line_spans_at(index)
+            with self.subTest(line=index):
+                self.assertEqual("".join(span.text for span in spans), line)
+                if index in (0, 4, 6, 7):
+                    self.assertIn(Style.BRACE, {span.style for span in spans})
+                else:
+                    self.assertNotIn(Style.BRACE, {span.style for span in spans})
+        buffer.top = 1
+        rows = buffer.rows(50, 3)
+        self.assertNotIn(Style.BRACE, {span.style for row in rows for span in row})
+
+    def test_main_without_type_and_private_function_start_at_first_definition(self):
+        buffer = AssemblyBuffer()
+        buffer.replace((".type private, @function", "private:", "main:", "main:"))
+        self.assertIn(Style.BRACE, {span.style for span in buffer.line_spans_at(0)})
+        self.assertNotIn(Style.BRACE, {span.style for span in buffer.line_spans_at(1)})
+        self.assertIn(Style.BRACE, {span.style for span in buffer.line_spans_at(2)})
+        self.assertNotIn(Style.BRACE, {span.style for span in buffer.line_spans_at(3)})
+
 
 if __name__ == "__main__":
     unittest.main()

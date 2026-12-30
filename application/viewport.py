@@ -83,7 +83,7 @@ class TextViewport:
         key = width, height, self.top, self.left
         if key != self._cache_key:
             rows = tuple(
-                fit_row(self.line_spans(self.lines[index]) if index < len(self.lines) else (), width, self.left)
+                fit_row(self.line_spans_at(index) if index < len(self.lines) else (), width, self.left)
                 for index in range(self.top, self.top + height)
             )
             self._rows = fade_overflow(rows, self.top, len(self.lines))
@@ -92,3 +92,6 @@ class TextViewport:
 
     def line_spans(self, line: str) -> Row:
         return (Span(line, Style.CONTENT),)
+
+    def line_spans_at(self, index: int) -> Row:
+        return self.line_spans(self.lines[index])
