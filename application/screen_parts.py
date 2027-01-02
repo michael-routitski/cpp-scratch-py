@@ -25,13 +25,22 @@ class HitRegion:
     group: str
     action: str | None = None
 
-def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
+def numbered_rows(
+    rows, top: int, count: int, width: int, focused: bool, *,
+    first_numbered_row: int = 0, number_count: int | None = None,
+    row_backgrounds=None,
+):
     style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
+    row_backgrounds = row_backgrounds or {}
     visible = len(rows)
-    for index, (number, row) in enumerate(zip(range(top + 1, top + visible + 1), rows)):
-        label = f" {number:>{width - 2}} " if number <= count else ""
-        tone = overflow_level(index, visible, top, count)
-        gutter = fit_row((Span(label, style, tone),), width, fill=style)
+    numbered_count = count if number_count is None else number_count
+    for index, row in enumerate(rows):
+        logical_row = top + index
+        row_style = row_backgrounds.get(logical_row, style)
+        line_number = logical_row - first_numbered_row + 1
+        label = f" {line_number:>{width - 2}} " if 1 <= line_number <= numbered_count else ""
+        tone = 0 if logical_row in row_backgrounds else overflow_level(index, visible, top, count)
+        gutter = fit_row((Span(label, row_style, tone),), width, fill=row_style)
         yield (*gutter, *row)
 def resize_header(title: str, width: int, focused: bool, margin: int, buttons: str):
     """Render two bold one-cell resize controls over a pane's line-number gutter."""

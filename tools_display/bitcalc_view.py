@@ -84,6 +84,10 @@ class BitCalcView:
     def line_count(self) -> int:
         return EXPRESSION_START + len(self.state.expression.buffer.lines) + len(self.state.diagnostics)
 
+    @property
+    def code_start(self) -> int:
+        return EXPRESSION_START
+
     def clamp(self, width: int, height: int) -> None:
         longest = max(
             3 + BITCALC_WIDTH + 7 + REGISTER_CONTROLS_WIDTH +
@@ -169,7 +173,10 @@ class BitCalcView:
             return Cursor(row, column)
         return None
 
-    def row_at(self, index: int, matching) -> tuple[Row, tuple[tuple[int, int, str], ...]]:
+    def row_at(
+        self, index: int, matching, header_style=Style.HEADER_ACTIVE,
+        button_style=Style.HEADER_DISABLED_ACTIVE,
+    ) -> tuple[Row, tuple[tuple[int, int, str], ...]]:
         if index < len(BITCALC_REGISTERS):
             editable = index < len(BITCALC_REGISTERS) - 1 and not self.state.running
             edit = self.state.decimal_edit
@@ -177,9 +184,9 @@ class BitCalcView:
             return register_row(index, self.state.registers[index], editable, decimal_edit)
         if index == EXPRESSION_START - 1:
             return (
-                (Span("Expression:    ", Style.CONTENT), Span("[Copy]", Style.MENU_INACTIVE),
-                 Span(" ", Style.CONTENT), Span("[Copy All]", Style.MENU_INACTIVE)),
-                ((15, 6, "bitcalc_copy_expression"), (22, 10, "bitcalc_copy_all"))
+                (Span("Code:    ", header_style), Span("[Copy]", button_style),
+                 Span(" ", header_style), Span("[Copy All]", button_style)),
+                ((9, 6, "bitcalc_copy_expression"), (16, 10, "bitcalc_copy_all"))
                 if not self.state.running else (),
             )
         editor = self.state.expression
@@ -191,7 +198,11 @@ class BitCalcView:
             return (Span(self.state.diagnostics[diagnostic], Style.ERROR),), ()
         return (), ()
 
-    def render(self, width: int, height: int, expression_focused: bool, decimal_focused: bool = False):
+    def render(
+        self, width: int, height: int, expression_focused: bool,
+        decimal_focused: bool = False, header_style=Style.HEADER_ACTIVE,
+        button_style=Style.HEADER_DISABLED_ACTIVE,
+    ):
         self.last_height = height
         if decimal_focused and not self.was_decimal_focused:
             self.follow_caret = True
@@ -201,8 +212,10 @@ class BitCalcView:
         matching = find_matching_bracket(editor.buffer.lines, editor.buffer.caret)
         rows, hits = [], []
         for row in range(height):
-            spans, controls = self.row_at(self.top + row, matching)
-            rows.append(fit_row(spans, width, self.left))
+            index = self.top + row
+            spans, controls = self.row_at(index, matching, header_style, button_style)
+            fill = header_style if index == EXPRESSION_START - 1 else Style.NORMAL
+            rows.append(fit_row(spans, width, self.left, fill=fill))
             for column, length, action in controls:
                 start, end = max(0, column - self.left), min(width, column + length - self.left)
                 if start < end:

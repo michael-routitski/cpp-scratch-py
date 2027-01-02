@@ -32,6 +32,7 @@
 - `test_bitcalc.py`: nine-register bit order/editing, aligned editable decimal fields and uint64 bounds, strict protocol and register ordering, unreferenced-register clearing and trimmed semicolon insertion, actual C++ execution, error preservation, tool switching, clipping and hit regions, expression editing and busy isolation.
 - `test_bitcalc_decimal.py`: live decimal-to-bit updates, maximum uint64, overflow rejection, Escape restoration, clicked-field keyboard focus, zero/one decimal color mapping, and invalid-value run blocking.
 - `test_bitcalc_clipboard.py`: expression-only and full-pane clipboard output, including the grouped binary and decimal values without UI controls.
+- Bit Calc view tests cover the `Code:` header background, dim copy controls, and a gutter that numbers code lines from 1 while leaving memory and the header unnumbered.
 - `test_terminal_clipboard.py`: one-time clipboard backend discovery, cached xclip/Wayland priority, external reads, OSC 52 copy fallback, and failure tolerance.
 - `test_application_clipboard.py`: shared internal/system clipboard behavior across Source and Bit Calc.
 - `test_bitcalc_history.py`: run-only snapshot creation, eight-state cap, branch truncation, and Back/Forw button behavior.

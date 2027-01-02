@@ -198,9 +198,11 @@ class FrameComposer:
             )
         else:
             view = tools.bitcalc
+            header_style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
+            button_style = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
             body, regions, caret = view.render(
                 text.width, rect.height, router.focus == "bitcalc_expression",
-                router.focus == "bitcalc_decimal",
+                router.focus == "bitcalc_decimal", header_style, button_style,
             )
             top = view.top
             hits.extend(
@@ -210,6 +212,13 @@ class FrameComposer:
             if caret is not None:
                 cursor = Cursor(text.row + caret.row, text.column + caret.column)
         hits.append(HitRegion(rect, "tools"))
+        if tools.mode == "bitcalc":
+            return numbered_rows(
+                body, top, tools.line_count, layout.tools_gutter, focused,
+                first_numbered_row=tools.bitcalc.code_start,
+                number_count=len(tools.bitcalc.state.expression.buffer.lines),
+                row_backgrounds={tools.bitcalc.code_start - 1: header_style},
+            ), cursor
         return numbered_rows(body, top, tools.line_count, layout.tools_gutter, focused), cursor
 
     def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
