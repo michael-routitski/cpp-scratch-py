@@ -1,0 +1,221 @@
+"""Exercise Bit Calc memory, rendering, tool routing and actual C++ execution."""
+
+import unittest
+from concurrent.futures import Future
+from pathlib import Path
+from shutil import which
+from threading import Event
+from unittest.mock import Mock
+
+from application.app import Application
+from compiler.bitcalc_run import run_bitcalc
+from compiler.models import CompilerDriver, CompilerInventory, CompilerOptions, RunRequest, RunResult
+from compiler.process_posix import PosixProcesses, ProcessResult
+from file_kernel.file_posix import PosixFiles
+from terminal_kernel.types import Click, Key, Style, Wheel
+from tools_display.bitcalc import BitCalcResult, BitCalcState, parse_registers
+from tools_display.bitcalc_view import BitCalcView, register_row
+
+
+def binary_rows(values):
+    return "".join(f"{name}:{value:064b}\n" for name, value in zip("abcdr", values)).encode()
+
+
+def values(state):
+    return [int("".join(str(int(bit)) for bit in row), 2) for row in state.registers]
+
+
+class MemoryTests(unittest.TestCase):
+    def test_bit_order_shifts_clear_readonly_and_reset(self):
+        state = BitCalcState()
+        state.expression.replace_source("a++;")
+        state.edit_register(0, "bit:63")
+        state.edit_register(1, "bit:0")
+        self.assertEqual(values(state), [1, 1 << 63, 0, 0, 0])
+        state.edit_register(0, "left")
+        state.edit_register(1, "left")
+        self.assertEqual(values(state), [2, 0, 0, 0, 0])
+        state.edit_register(0, "right")
+        state.edit_register(0, "clear")
+        state.edit_register(4, "bit:63")
+        self.assertEqual(values(state), [0] * 5)
+        state.publish(BitCalcResult(parse_registers(binary_rows([1, 2, 3, 4, 5]))))
+        state.edit_register(4, "clear")
+        self.assertEqual(values(state)[4], 5)
+        state.reset()
+        self.assertEqual(values(state), [0] * 5)
+        self.assertEqual(state.expression.buffer.text, "a++;")
+
+    def test_exact_protocol_validation_and_atomic_failure(self):
+        data = binary_rows([1, 2, 3, 4, 5])
+        for malformed in (data[:-3], data + b"extra", data.replace(b"r:", b"z:"), data.replace(b"1", b"2")):
+            with self.subTest(malformed=malformed):
+                with self.assertRaises(ValueError):
+                    parse_registers(malformed)
+        state = BitCalcState()
+        state.publish(BitCalcResult(parse_registers(data)))
+        state.publish(BitCalcResult(diagnostics=("bad",)))
+        self.assertEqual(values(state), [1, 2, 3, 4, 5])
+        self.assertEqual(state.diagnostics, ("bad",))
+
+    def test_register_styles_and_clipping(self):
+        state = BitCalcState()
+        state.edit_register(0, "bit:63")
+        row, hits = register_row(0, state.registers[0], True)
+        text = "".join(span.text for span in row)
+        self.assertEqual(text, "a: " + "00000000 " * 7 + "00000001 [X] [<<] [>>]")
+        self.assertEqual([span.style for span in row if span.text == "1"], [Style.BIT_ONE])
+        self.assertEqual(len([span for span in row if span.style == Style.BIT_ZERO]), 63)
+        self.assertEqual(len(hits), 67)
+        self.assertEqual(register_row(4, state.registers[4], False)[1], ())
+        view = BitCalcView()
+        view.left = 67
+        rows, clipped, _ = view.render(20, 8, False)
+        self.assertTrue(any(hit.action == "bitcalc_reg:0:bit:63" for hit in clipped))
+        self.assertTrue(all(0 <= hit.column < 20 and hit.column + hit.width <= 20 for hit in clipped))
+        self.assertTrue(all(sum(len(span.text) for span in row) == 20 for row in rows))
+
+
+class CalculatorCompilerTests(unittest.TestCase):
+    def test_real_compiler_copies_values_and_preserves_r_across_runs(self):
+        driver = which("g++") or which("clang++")
+        if driver is None:
+            self.skipTest("No C++ compiler")
+        files, processes = PosixFiles(), PosixProcesses()
+        state = BitCalcState()
+        state.edit_register(0, "bit:63")
+        state.expression.replace_source("b=a; c=b; d=c; r=d;")
+        compiler = CompilerDriver("gcc" if "g++" in driver else "clang", None, Path(driver))
+        def execute():
+            request = RunRequest(state.source(), compiler, CompilerOptions())
+            return run_bitcalc(request, files, processes, Event())
+        state.publish(execute())
+        self.assertEqual(values(state), [1] * 5, state.diagnostics)
+        state.expression.replace_source("r <<= 63; a = r;")
+        state.publish(execute())
+        self.assertEqual(values(state), [1 << 63, 1, 1, 1, 1 << 63], state.diagnostics)
+        for code in ("invalid C++", "return 7;", "return 0;", 'std::cout << "unexpected";'):
+            state.expression.replace_source(code)
+            result = execute()
+            self.assertIsNone(result.registers)
+            self.assertTrue(result.diagnostics)
+            state.publish(result)
+            self.assertEqual(values(state), [1 << 63, 1, 1, 1, 1 << 63])
+
+    def test_build_warnings_do_not_contaminate_protocol_and_no_assembly(self):
+        processes = Mock()
+        processes.execute.side_effect = [
+            ProcessResult(b"warning: example\n", returncode=0),
+            ProcessResult(binary_rows([1, 2, 3, 4, 5]), returncode=0),
+        ]
+        driver = CompilerDriver("gcc", None, Path("/test/g++"))
+        result = run_bitcalc(RunRequest("code", driver, CompilerOptions()), PosixFiles(), processes, Event())
+        self.assertEqual(result.registers, parse_registers(binary_rows([1, 2, 3, 4, 5])))
+        self.assertEqual(processes.execute.call_count, 2)
+        self.assertNotIn("-S", processes.execute.call_args_list[0].args[0])
+
+
+class ToolsIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        terminal = Mock()
+        terminal.size.return_value = (24, 120)
+        self.app = Application(terminal, Mock(), Mock())
+        self.worker = Mock()
+        self.app.selection.load(CompilerInventory((CompilerDriver("gcc", None, Path("/test/g++")),)))
+        self.state = self.app.tools.bitcalc.state
+
+    def event(self, event):
+        page = self.app.compose_screen()
+        groups = {name: row.controls for name, row in self.app.control_rows().items()}
+        action = self.app.router.route(event, groups, page)
+        if action:
+            self.app.dispatch(action, page.layout, self.worker)
+
+    def click(self, action):
+        hit = next(hit for hit in self.app.compose_screen().hits if hit.action == action)
+        self.event(Click(hit.rect.row, hit.rect.column))
+
+    def select_calculator(self):
+        self.click("tool:bitcalc")
+        self.click("maximize_tools")
+
+    def test_mode_switch_and_memory_clicks_keep_expression_and_includes(self):
+        self.click("category:STL")
+        self.select_calculator()
+        self.click("bitcalc_reg:0:bit:63")
+        self.click("bitcalc_reg:0:left")
+        self.assertEqual(values(self.state)[0], 2)
+        self.click("bitcalc_reg:0:right")
+        self.assertEqual(values(self.state)[0], 1)
+        self.click("bitcalc_reg:0:clear")
+        self.assertEqual(values(self.state)[0], 0)
+        page = self.app.compose_screen()
+        hit = next(hit for hit in page.hits if hit.group == "bitcalc_expression")
+        self.event(Click(hit.rect.row, hit.rect.column))
+        self.event(Key("text", "r = a;"))
+        self.event(Key("enter"))
+        self.event(Key("text", "b = r;"))
+        self.assertEqual(self.state.expression.buffer.text, "r = a;\nb = r;")
+        self.event(Key("undo"))
+        self.assertEqual(self.state.expression.buffer.text, "r = a;\n")
+        self.event(Key("redo"))
+        self.click("bitcalc_reset")
+        self.assertEqual(self.state.expression.buffer.text, "r = a;\nb = r;")
+        self.click("tool:includes")
+        self.assertEqual(self.app.tools.includes.category, "STL")
+        self.click("tool:bitcalc")
+        self.assertEqual(self.state.expression.buffer.text, "r = a;\nb = r;")
+        self.assertIsNone(self.app.compose_screen().frame.cursor)
+
+    def test_f5_lock_publication_and_source_isolation(self):
+        self.select_calculator()
+        self.app.publish_result(RunResult("old", "command", True, "Execution", ("asm",), ("out",)))
+        previous = self.app.result
+        self.state.expression.replace_source("b=a;")
+        future = Future()
+        self.worker.submit.return_value = future
+        self.state.edit_register(0, "bit:63")
+        self.event(Key("run"))
+        self.assertTrue(self.state.running)
+        self.assertTrue(all(not control.enabled for control in self.app.control_rows()["tools_controls"].controls))
+        page = self.app.compose_screen()
+        self.assertFalse(any(hit.action and hit.action.startswith("bitcalc_reg:") for hit in page.hits))
+        self.assertFalse(any(hit.group == "bitcalc_expression" for hit in page.hits))
+        self.app.activate("bitcalc_reset", self.worker)
+        self.app.activate("tool:includes", self.worker)
+        self.app.activate("bitcalc_reg:0:clear", self.worker)
+        self.app.router.set_focus("bitcalc_expression")
+        self.event(Key("text", "x"))
+        self.event(Key("run"))
+        self.assertEqual(self.worker.submit.call_count, 1)
+        self.assertEqual(self.app.tools.mode, "bitcalc")
+        self.assertEqual(values(self.state)[0], 1)
+        self.assertEqual(self.state.expression.buffer.text, "b=a;")
+        future.set_result(BitCalcResult(parse_registers(binary_rows([1, 1, 0, 0, 7]))))
+        self.assertTrue(self.app.collect_jobs())
+        self.assertFalse(self.state.running)
+        self.assertEqual(values(self.state), [1, 1, 0, 0, 7])
+        self.assertIs(self.app.result, previous)
+        self.assertEqual(self.app.output.lines, ("out",))
+
+    def test_narrow_tools_keep_rows_reachable_with_scrolling(self):
+        self.select_calculator()
+        self.app.terminal.size.return_value = (12, 40)
+        self.app.maximized_pane = None
+        self.app.router.set_focus("tools")
+        page = self.app.compose_screen()
+        self.assertEqual(len(page.frame.rows), 12)
+        for _ in range(80):
+            self.event(Key("right"))
+        self.assertGreater(self.app.tools.bitcalc.left, 0)
+        page = self.app.compose_screen()
+        self.assertTrue(any(hit.action == "bitcalc_reg:0:right" for hit in page.hits))
+        self.event(Wheel(page.layout.tools.row, page.layout.tools.column, 1))
+        self.assertGreater(self.app.tools.bitcalc.top, 0)
+        self.event(Key("tab"))
+        page = self.app.compose_screen()
+        self.assertIsNotNone(page.frame.cursor)
+
+
+if __name__ == "__main__":
+    unittest.main()

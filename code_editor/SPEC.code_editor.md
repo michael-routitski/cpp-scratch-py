@@ -16,7 +16,7 @@ Copy/Cut operate only on a nonempty selection and share actions with Ctrl+Alt+C/
 
 Format applies one undoable transformation to the whole editable buffer. Collapse repeated blank lines to one, preserve leading indentation, and collapse interior runs of spaces to one except spaces immediately before `=`. Preserve spaces in string, character and line-comment text. Use a brace-depth pass: statements inside `{` are four spaces deeper than the opening line, closing braces align with their opener, and braces in strings or comments do not change depth. Formatting does not invoke a compiler and leaves already formatted input unchanged.
 
-Recognize actual `#include` directives, including quoted names, and ignore apparent directives inside comments and strings. Insert a chosen header after the last include, outside an enclosing conditional when necessary; insert at the beginning if none exist. Preserve the caret's logical position, avoid duplicates and record insertion as one ordinary undoable edit. Undo makes the header available again in [Includes](../includes_display/SPEC.includes_display.md).
+Recognize actual `#include` directives, including quoted names, and ignore apparent directives inside comments and strings. Insert a chosen header after the last include, outside an enclosing conditional when necessary; insert at the beginning if none exist. Preserve the caret's logical position, avoid duplicates and record insertion as one ordinary undoable edit. Undo makes the header available again in [Includes](../tools_display/SPEC.tools_display.md).
 
 ## Highlighting and viewport
 
@@ -33,3 +33,5 @@ On a failed build of the unchanged source, use the parsed `main.cpp:<line>:<colu
 - `includes.py`: recognize source directives and calculate insertion locations.
 - `highlight.py`: tokenize source and locate matching brackets and diagnostic ranges.
 - `view.py`: source controls, styled visible rows, selection and caret.
+
+The Bit Calc expression uses an independent Editor and the shared syntax/selection rendering and caret placement helpers, without Source persistence, mirror or include insertion.

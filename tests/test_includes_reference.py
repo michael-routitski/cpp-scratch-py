@@ -72,33 +72,33 @@ class IncludePickerTests(unittest.TestCase):
         self.assertEqual({entry.category for entry in references}, set(INCLUDE_CATEGORIES))
         self.assertTrue(all(len(entry.description) <= MAX_INCLUDE_DESCRIPTION for entry in references))
         self.app.compose_screen()
-        self.assertFalse({"cstdint", "iostream"} & {entry.name for entry in self.app.includes.entries})
-        names = [entry.name for entry in self.app.includes.entries]
+        self.assertFalse({"cstdint", "iostream"} & {entry.name for entry in self.app.tools.includes.entries})
+        names = [entry.name for entry in self.app.tools.includes.entries]
         self.assertEqual(names, sorted(names))
 
         self.click("category:STL")
         self.app.compose_screen()
-        self.assertTrue(all(entry.category == "STL" for entry in self.app.includes.entries))
+        self.assertTrue(all(entry.category == "STL" for entry in self.app.tools.includes.entries))
         self.click("include:algorithm")
         self.app.compose_screen()
         self.assertIn("#include <iostream>\n#include <algorithm>\n", self.app.editor.buffer.text)
-        self.assertNotIn("algorithm", {entry.name for entry in self.app.includes.entries})
+        self.assertNotIn("algorithm", {entry.name for entry in self.app.tools.includes.entries})
         self.dispatch(Key("undo"))
         self.app.compose_screen()
         self.assertNotIn("#include <algorithm>", self.app.editor.buffer.text)
-        self.assertIn("algorithm", {entry.name for entry in self.app.includes.entries})
+        self.assertIn("algorithm", {entry.name for entry in self.app.tools.includes.entries})
         self.click("category:STL")
-        self.assertIsNone(self.app.includes.category)
+        self.assertIsNone(self.app.tools.includes.category)
 
     def test_filter_toolbar_keyboard_and_mouse_wheel(self):
-        for key in ("focus_right", "focus_down", "tab", "right", "enter", "tab"):
+        for key in ("focus_right", "focus_down", "tab", "right", "right", "right", "enter", "tab"):
             self.dispatch(Key(key))
-        self.assertEqual(self.app.router.focus, "includes")
-        self.assertEqual(self.app.includes.category, "strings")
-        box = self.app.compose_screen().layout.includes
+        self.assertEqual(self.app.router.focus, "tools")
+        self.assertEqual(self.app.tools.includes.category, "strings")
+        box = self.app.compose_screen().layout.tools
         self.dispatch(Wheel(box.row, box.column, 1))
-        self.assertGreater(self.app.includes.top, 0)
-        name = self.app.includes.selected_name()
+        self.assertGreater(self.app.tools.includes.top, 0)
+        name = self.app.tools.includes.selected_name()
         self.dispatch(Key("enter"))
         self.assertIn(f"#include <{name}>", self.app.editor.buffer.text)
 
@@ -108,27 +108,27 @@ class IncludePickerTests(unittest.TestCase):
         header = "".join(span.text for span in page.frame.rows[layout.source.row - 1])
         lower = "".join(span.text for span in page.frame.rows[layout.output.row - 2])
         self.assertEqual(layout.source.width, layout.assembly.width)
-        self.assertEqual(layout.output.width, layout.includes.width)
+        self.assertEqual(layout.output.width, layout.tools.width)
         self.assertEqual(header.index("Source"), layout.source_text.column)
         self.assertEqual(header.index("Assembly"), layout.assembly_text.column)
         self.assertEqual(lower.index("Output"), layout.source_text.column)
-        self.assertEqual(lower.index("Includes"), layout.assembly_text.column)
+        self.assertEqual(lower.index("Tools"), layout.assembly_text.column)
 
     def test_lower_panes_have_numbered_gutters_and_aligned_colored_include_names(self):
         self.app.output.replace(("first output", "second output"))
         page = self.app.compose_screen()
         layout = page.layout
         output_row = page.frame.rows[layout.output.row]
-        include_row = page.frame.rows[layout.includes.row]
+        include_row = page.frame.rows[layout.tools.row]
         self.assertEqual(output_row[0], Span("  1 ", Style.GUTTER_INACTIVE))
-        self.assertEqual(include_row[layout.includes_gutter], Span("  ", Style.CONTENT))
+        self.assertEqual(include_row[layout.tools_gutter], Span("  ", Style.CONTENT))
         self.assertEqual(layout.output_text.column, layout.output.column + layout.output_gutter)
-        self.assertEqual(layout.includes_text.column, layout.includes.column + layout.includes_gutter)
+        self.assertEqual(layout.tools_text.column, layout.tools.column + layout.tools_gutter)
 
-        first = self.app.includes.entries[0]
-        second = self.app.includes.entries[1]
-        first_row = self.app.includes.entry_spans(0, False)
-        second_row = self.app.includes.entry_spans(1, False)
+        first = self.app.tools.includes.entries[0]
+        second = self.app.tools.includes.entries[1]
+        first_row = self.app.tools.includes.entry_spans(0, False)
+        second_row = self.app.tools.includes.entry_spans(1, False)
         first_description = next(index for index, span in enumerate(first_row) if first.description in span.text)
         second_description = next(index for index, span in enumerate(second_row) if second.description in span.text)
         first_prefix = sum(len(span.text) for span in first_row[:first_description])
@@ -140,10 +140,10 @@ class IncludePickerTests(unittest.TestCase):
         self.app.router.focus = "output"
         active = self.app.compose_screen()
         self.assertEqual(active.frame.rows[active.layout.output.row][0].style, Style.GUTTER_ACTIVE)
-        self.app.router.focus = "includes"
+        self.app.router.focus = "tools"
         active = self.app.compose_screen()
         self.assertEqual(
-            [span.style for span in active.frame.rows[active.layout.includes.row]
+            [span.style for span in active.frame.rows[active.layout.tools.row]
              if span.text == "  1 "][1], Style.GUTTER_ACTIVE,
         )
 
@@ -152,8 +152,8 @@ class IncludePickerTests(unittest.TestCase):
         hit = next(hit for hit in page.hits if hit.action and hit.action.startswith("include:"))
         self.dispatch(Click(hit.rect.row, hit.rect.column))
         name = hit.action.removeprefix("include:")
-        self.assertEqual(self.app.router.focus, "includes")
-        self.assertEqual(self.app.includes.selected_name(), name)
+        self.assertEqual(self.app.router.focus, "tools")
+        self.assertEqual(self.app.tools.includes.selected_name(), name)
         self.assertNotIn(f"#include <{name}>", self.app.editor.buffer.text)
         self.dispatch(Click(hit.rect.row, hit.rect.column))
         self.assertIn(f"#include <{name}>", self.app.editor.buffer.text)

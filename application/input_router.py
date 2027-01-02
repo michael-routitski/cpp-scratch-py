@@ -9,10 +9,11 @@ FOCUS_NEIGHBORS = {
     "compiler": {"down": "source_controls"},
     "source_controls": {"up": "compiler", "down": "source", "right": "assembly"},
     "source": {"up": "source_controls", "down": "output", "right": "assembly"},
-    "assembly": {"up": "compiler", "down": "includes", "left": "source"},
-    "output": {"up": "source", "down": "mirror_path", "right": "includes"},
-    "includes": {"up": "assembly", "down": "directory", "left": "output"},
-    "includes_filters": {"up": "assembly", "down": "directory", "left": "output"},
+    "assembly": {"up": "compiler", "down": "tools", "left": "source"},
+    "output": {"up": "source", "down": "mirror_path", "right": "tools"},
+    "tools": {"up": "assembly", "down": "directory", "left": "output"},
+    "bitcalc_expression": {"up": "assembly", "down": "directory", "left": "output"},
+    "tools_controls": {"up": "assembly", "down": "directory", "left": "output"},
     "save": {"down": "directory", "left": "mirror"},
     "directory": {"left": "mirror_path"},
     "mirror": {"down": "mirror_path", "right": "save"},
@@ -63,19 +64,25 @@ class InputRouter:
         if event.name.startswith("resize_"):
             return Action("resize", event.name.removeprefix("resize_"))
         if event.name == "run":
-            return Action("run")
+            return Action("activate", "bitcalc_run") if self.calculator_focused(groups) else Action("run")
         if event.name.startswith("focus_"):
             if screen.maximized:
                 return None
             self.move_focus(event.name.removeprefix("focus_"), groups)
             return None
+        if self.focus == "bitcalc_expression" and event.name != "tab":
+            return Action("bitcalc_expression", key=event)
         if event.name in LINE_CLIPBOARD_ACTIONS:
             return Action("activate", event.name) if self.focus in ("source", "source_controls") else None
-        if self.focus in ("includes", "includes_filters"):
+        if self.focus in ("tools", "tools_controls", "bitcalc_expression"):
             if event.name == "tab":
-                self.set_focus("includes_filters" if self.focus == "includes" else "includes")
+                if self.calculator_focused(groups):
+                    cycle = {"tools_controls": "tools", "tools": "bitcalc_expression", "bitcalc_expression": "tools_controls"}
+                    self.set_focus(cycle[self.focus])
+                else:
+                    self.set_focus("tools_controls" if self.focus == "tools" else "tools")
                 return None
-            if event.name in ("undo", "redo"):
+            if event.name in ("undo", "redo") and not self.calculator_focused(groups):
                 return Action("activate", event.name)
         if self.focus in groups:
             return self.control_key(event, groups[self.focus])
@@ -84,6 +91,11 @@ class InputRouter:
         if self.focus == "mirror_path" and event.name == "enter":
             return Action("activate", "connect")
         return Action(self.focus, key=event)
+
+    def calculator_focused(self, groups) -> bool:
+        return self.focus in ("tools", "tools_controls", "bitcalc_expression") and any(
+            control.action == "bitcalc_reset" for control in groups.get("tools_controls", ())
+        )
 
     def move_focus(self, direction: str, groups) -> None:
         if self.focus in ("save", "directory", "mirror", "mirror_path") and direction == "up":
@@ -97,8 +109,8 @@ class InputRouter:
 
     def set_focus(self, group: str) -> None:
         self.focus = group
-        if group in ("output", "includes", "includes_filters"):
-            self.last_lower_pane = "output" if group == "output" else "includes"
+        if group in ("output", "tools", "tools_controls", "bitcalc_expression"):
+            self.last_lower_pane = "output" if group == "output" else "tools"
 
     def control_key(self, key: Key, controls) -> Action | None:
         action = self.active_control(self.focus, controls)
@@ -118,7 +130,7 @@ class InputRouter:
         regular_hits = tuple(hit for hit in screen.hits if not hit.action or not hit.action.startswith("maximize_"))
         for hit in (*maximize_hits, *regular_hits):
             if hit.rect.contains(click.row, click.column):
-                pane_was_active = self.focus in ("includes", "includes_filters")
+                pane_was_active = self.focus in ("tools", "tools_controls", "bitcalc_expression")
                 self.set_focus(hit.group)
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action
@@ -133,7 +145,7 @@ class InputRouter:
                         elif click.double and direction.endswith("down"):
                             direction += "_min"
                         return Action("resize", direction)
-                    if hit.group == "includes" and hit.action.startswith("include:") and not pane_was_active:
+                    if hit.group == "tools" and hit.action.startswith("include:") and not pane_was_active:
                         return Action("select_include", hit.action.removeprefix("include:"))
                     return Action("activate", hit.action)
                 return Action(
@@ -143,7 +155,7 @@ class InputRouter:
         return None
 
     def wheel(self, event: Wheel, layout) -> Action | None:
-        for group in ("source", "assembly", "output", "includes"):
+        for group in ("source", "assembly", "output", "tools"):
             if getattr(layout, group).contains(event.row, event.column):
                 return Action("scroll_lines", group, lines=event.steps * WHEEL_LINES)
         return None

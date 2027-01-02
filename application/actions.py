@@ -1,0 +1,138 @@
+"""Dispatch terminal actions to the application capabilities."""
+
+from datetime import datetime
+from export.markdown import ExportSnapshot
+from export.save import save_cpp, save_snapshot
+from terminal_kernel.types import Key
+
+
+class ApplicationActions:
+    def dispatch(self, action, layout, worker) -> None:
+        name = action.name
+        if name == "footer_mode":
+            self.footer_mode = "options" if action.value == self.footer_mode and action.value in ("help", "info") else action.value
+        elif name == "restore_maximize":
+            self.maximized_pane = None
+        elif name == "run":
+            self.mirror_run_pending = False
+            self.start_run(worker)
+        elif name == "activate":
+            self.activate(action.value, worker)
+        elif name == "select_include":
+            self.tools.includes.select_name(action.value)
+        elif name == "source":
+            self.composer.editor_view.resume_caret_tracking()
+            self.editor.key(action.key, layout.source.height, editable=not self.mirror.connected)
+        elif name == "directory":
+            self.export.key(action.key)
+        elif name == "mirror_path":
+            self.mirror.key(action.key)
+        elif name == "bitcalc_expression":
+            self.tools.bitcalc.expression_key(action.key, layout.tools.height)
+        elif name == "tools":
+            if self.tools.mode == "bitcalc":
+                self.tools.bitcalc.scroll(action.key.name, layout.tools_text.width, layout.tools.height)
+                return
+            if action.key.name == "enter" or action.key == Key("text", " "):
+                header = self.tools.includes.selected_name()
+                if header is not None and not self.mirror.connected:
+                    self.editor.insert_include(header)
+            else:
+                self.tools.includes.move(action.key.name, layout.tools.height)
+        elif name == "place_caret":
+            self.place_caret(action, layout)
+        elif name == "scroll_lines":
+            self.scroll_lines(action.value, action.lines, layout)
+        elif name == "resize":
+            self.resize_panes(action.value, layout)
+        elif name in ("assembly", "output"):
+            pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
+            pane.scroll(action.key.name, rect.width, rect.height)
+    def scroll_lines(self, pane: str, lines: int, layout) -> None:
+        if pane == "source":
+            self.composer.editor_view.scroll_lines(self.editor, lines, layout.source.height)
+        elif pane == "assembly":
+            rect = layout.assembly_text
+            self.assembly.scroll_lines(lines, rect.width, rect.height)
+        elif pane == "output":
+            rect = layout.output
+            self.output.scroll_lines(lines, rect.width, rect.height)
+        elif pane == "tools":
+            if self.tools.mode == "bitcalc":
+                self.tools.bitcalc.scroll_lines(lines, layout.tools_text.width, layout.tools.height)
+            else:
+                self.tools.includes.scroll_lines(lines, layout.tools.height)
+
+    def place_caret(self, action, layout) -> None:
+        if action.value == "source":
+            self.composer.editor_view.place_caret(self.editor, action.row, action.column - layout.source_gutter)
+        elif action.value == "bitcalc_expression":
+            self.tools.bitcalc.place_caret(action.row, action.column)
+        elif action.value == "directory":
+            self.export.place_caret(action.column)
+        elif action.value == "mirror_path":
+            self.mirror.place_caret(action.column)
+    def activate(self, action: str, worker) -> None:
+        if action.startswith("maximize_"):
+            pane = action.removeprefix("maximize_")
+            if pane in ("source", "assembly", "output", "tools"):
+                self.maximized_pane = None if self.maximized_pane == pane else pane
+                self.router.set_focus(pane)
+        elif action.startswith("tool:"):
+            self.tools.switch(action.removeprefix("tool:"))
+        elif action == "bitcalc_run":
+            self.start_bitcalc(worker)
+        elif action == "bitcalc_reset":
+            self.tools.bitcalc.state.reset()
+        elif action.startswith("bitcalc_reg:"):
+            _, index, operation = action.split(":", 2)
+            self.tools.bitcalc.state.edit_register(int(index), operation)
+        elif action.startswith("driver:"):
+            self.selection.select(action.removeprefix("driver:"))
+        elif action.startswith("flag:"):
+            self.selection.change_option(action.removeprefix("flag:"))
+        elif action.startswith("category:"):
+            self.tools.includes.change_category(action.removeprefix("category:"))
+        elif action.startswith("include:"):
+            name = action.removeprefix("include:")
+            self.tools.includes.select_name(name)
+            if not self.mirror.connected:
+                self.editor.insert_include(name)
+        elif action in ("undo", "redo"):
+            if not self.mirror.connected:
+                self.editor.apply_history(action)
+        elif action == "format" and not self.mirror.connected:
+            self.editor.format_source()
+        elif action == "reset":
+            if not self.mirror.connected:
+                self.editor.reset()
+        elif action == "clear":
+            if not self.mirror.connected:
+                self.editor.clear()
+        elif action == "copy":
+            if not self.mirror.connected:
+                self.editor.copy_selection()
+        elif action == "cut":
+            if not self.mirror.connected:
+                self.editor.cut_selection()
+        elif action == "paste":
+            if not self.mirror.connected:
+                self.editor.paste_selection()
+        elif action == "run":
+            self.mirror_run_pending = False
+            self.start_run(worker)
+        elif action in ("save", "export_md"):
+            started = datetime.now()
+            snapshot = ExportSnapshot(self.editor.buffer.text, self.result)
+            result = save_snapshot(snapshot, self.export.directory, self.cwd, started, self.files)
+            self.export.feedback = result.message
+        elif action == "save_cpp":
+            result = save_cpp(self.editor.buffer.text, self.export.directory, self.cwd, datetime.now(), self.files)
+            self.export.feedback = result.message
+        elif action == "connect":
+            if self.mirror.connect(self.files, self.cwd, self.editor):
+                self.composer.editor_view.resume_caret_tracking()
+        elif action == "disconnect":
+            self.mirror.disconnect()
+            self.mirror_run_pending = False
+            self.composer.editor_view.resume_caret_tracking()

@@ -32,3 +32,7 @@ Use 15 seconds per compiler stage and five seconds for the executable. Bound tot
 - `build.py`, `assembly.py`: build invocation and assembly generation/read.
 - `run.py`: stage sequencing, output aggregation and result creation.
 - `process_posix.py`: existing legacy POSIX process launch, quoting, bounded capture, timeouts and cancellation; migrate platform-specific mechanics into an appropriate kernel when refactoring this boundary.
+
+## Bit Calc execution
+
+`bitcalc_run.py` uses the selected driver and flags, unique run directory, existing build and bounded process APIs, cancellation and timeouts. Compile and execute only (no assembly); parse the five labeled binary register lines from the generated program, requiring an exact valid frame and successful exit. Return an immutable result with all five register values or diagnostics, never partially update memory. Keep build diagnostics separate from runtime protocol; errors and truncation cannot publish register values.

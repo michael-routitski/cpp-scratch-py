@@ -32,11 +32,11 @@ check_destinations() {
 stage_runtime() {
     mkdir -- "$work_dir/app"
     cp -- "$source_dir/main.py" "$work_dir/app/"
-    for package in application asm_display code_editor compiler config export file_kernel includes_display mirror options_display persistence result_display terminal_kernel; do
+    for package in application asm_display code_editor compiler config export file_kernel tools_display mirror options_display persistence result_display terminal_kernel; do
         mkdir -- "$work_dir/app/$package"
         cp -- "$source_dir/$package/"*.py "$work_dir/app/$package/"
     done
-    cp -- "$source_dir/config/template.cpp" "$source_dir/config/includes.csv" "$source_dir/config/assembly_comments.csv" "$work_dir/app/config/"
+    cp -- "$source_dir/config/template.cpp" "$source_dir/config/bitcalc_template.cpp" "$source_dir/config/includes.csv" "$source_dir/config/assembly_comments.csv" "$work_dir/app/config/"
     : > "$work_dir/app/$marker"
 }
 

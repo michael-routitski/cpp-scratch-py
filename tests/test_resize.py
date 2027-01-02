@@ -21,7 +21,7 @@ class PaneSizingTests(unittest.TestCase):
         self.assertEqual(resized.source.height, initial.source.height + 1)
         self.assertEqual(resized.assembly.height, initial.assembly.height + 1)
         self.assertEqual(resized.output.height, initial.output.height - 1)
-        self.assertEqual(resized.includes.height, initial.includes.height - 1)
+        self.assertEqual(resized.tools.height, initial.tools.height - 1)
 
     def test_horizontal_boundary_resizes_every_left_and_right_pane(self):
         sizing = PaneSizing()
@@ -33,7 +33,7 @@ class PaneSizingTests(unittest.TestCase):
         self.assertEqual(resized.output.width, resized.source.width)
         self.assertEqual(resized.mirror.width, resized.source.width)
         self.assertEqual(resized.assembly.column, resized.source.width)
-        self.assertEqual(resized.includes.column, resized.source.width)
+        self.assertEqual(resized.tools.column, resized.source.width)
         self.assertEqual(resized.export.column, resized.source.width)
 
 
@@ -69,8 +69,8 @@ class ResizeInputTests(unittest.TestCase):
         app.dispatch(Action("resize", "ctrl_left"), page.layout, Mock())
         resized = app.compose_screen().layout
         self.assertEqual(resized.output.width, resized.mirror.width)
-        self.assertEqual(resized.includes.width, resized.export.width)
-        self.assertEqual(resized.includes.column, resized.output.width)
+        self.assertEqual(resized.tools.width, resized.export.width)
+        self.assertEqual(resized.tools.column, resized.output.width)
 
     def test_header_buttons_resize_through_the_same_actions_as_modified_arrows(self):
         terminal = Mock()
@@ -79,7 +79,7 @@ class ResizeInputTests(unittest.TestCase):
         page = app.compose_screen()
 
         self.assertIn("< >", "".join(span.text for span in page.frame.rows[page.layout.assembly.row - 1]))
-        self.assertIn("^ v", "".join(span.text for span in page.frame.rows[page.layout.includes.row - 2]))
+        self.assertIn("^ v", "".join(span.text for span in page.frame.rows[page.layout.tools.row - 2]))
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_INACTIVE].bold)
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_ACTIVE].bold)
 
@@ -122,7 +122,7 @@ class ResizeInputTests(unittest.TestCase):
         page = app.compose_screen()
         minimum_right = minimum_split_widths(
             len(app.editor.buffer.lines), len(app.assembly.lines),
-            len(app.output.lines), len(app.includes.entries),
+            len(app.output.lines), len(app.tools.includes.entries),
         )[1]
         self.assertEqual(page.layout.assembly.width, minimum_right)
 
@@ -145,7 +145,7 @@ class ResizeInputTests(unittest.TestCase):
         self.assertEqual(action.value, "ctrl_down_min")
         app.dispatch(action, centered, Mock())
         minimized = app.compose_screen().layout
-        self.assertEqual((minimized.output.height, minimized.includes.height), (1, 1))
+        self.assertEqual((minimized.output.height, minimized.tools.height), (1, 1))
 
 
 if __name__ == "__main__":

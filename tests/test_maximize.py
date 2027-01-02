@@ -16,7 +16,7 @@ class MaximizeTests(unittest.TestCase):
 
     def test_each_main_pane_has_a_toggle_and_hides_global_chrome(self):
         app = self.make_application()
-        for pane in ("source", "assembly", "output", "includes"):
+        for pane in ("source", "assembly", "output", "tools"):
             with self.subTest(pane=pane):
                 page = app.compose_screen()
                 hit = next(hit for hit in page.hits if hit.action == f"maximize_{pane}")

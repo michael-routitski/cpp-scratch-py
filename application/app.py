@@ -1,7 +1,6 @@
 """Coordinate terminal input, background compiler jobs, pane state, and export."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
 from threading import Event
 from asm_display.buffer import AssemblyBuffer
@@ -12,11 +11,12 @@ from compiler.models import CompilerInventory, RunRequest, RunResult
 from compiler.options import CompilerSelection
 from compiler.run import run_source
 from application.control_rows import ControlRow
-from export.markdown import ExportSnapshot
-from export.save import save_cpp, save_snapshot
 from export.view import ExportView
 from application.input_router import InputRouter
-from includes_display.view import IncludesView
+from tools_display.view import ToolsView
+from tools_display.bitcalc import BitCalcResult
+from compiler.bitcalc_run import run_bitcalc
+from application.actions import ApplicationActions
 from mirror.view import MirrorView
 from options_display.view import OptionsView
 from result_display.buffer import ResultBuffer
@@ -24,7 +24,7 @@ from application.screen import FrameComposer
 from application.layout import PaneSizing, minimum_split_widths
 from persistence.state import LayoutState, Persistence
 from terminal_kernel.types import Key
-class Application:
+class Application(ApplicationActions):
     def __init__(self, terminal, files, processes, state_dir: Path | None = None):
         self.terminal = terminal
         self.files = files
@@ -41,7 +41,7 @@ class Application:
         self.options_view = OptionsView()
         self.assembly = AssemblyBuffer()
         self.output = ResultBuffer()
-        self.includes = IncludesView()
+        self.tools = ToolsView()
         self.export = ExportView()
         self.mirror = MirrorView()
         self.router = InputRouter()
@@ -102,16 +102,16 @@ class Application:
             "source_controls": ControlRow(
                 "Source ", source_controls(self.editor, can_run, editable=editable),
             ),
-            "includes_filters": self.includes.filters(),
+            "tools_controls": self.tools.controls(can_run),
             "mirror": self.mirror.header(self.router.focus in ("mirror", "mirror_path")),
             "save": self.export.header(),
         }
     def compose_screen(self):
         height, width = self.terminal.size()
-        self.includes.refresh(self.editor)
+        self.tools.includes.refresh(self.editor)
         return self.composer.compose(
-            height, width, self.editor, self.assembly, self.output, self.includes, self.export, self.mirror,
-            self.control_rows(), self.router, self.run_job is not None,
+            height, width, self.editor, self.assembly, self.output, self.tools, self.export, self.mirror,
+            self.control_rows(), self.router, self.run_job is not None and not self.tools.bitcalc.state.running,
             sizing=self.pane_sizing, maximized=self.maximized_pane, footer_mode=self.footer_mode, application_path=self.application_path,
         )
     def collect_jobs(self) -> bool:
@@ -125,11 +125,18 @@ class Application:
             self.inventory_job = None
             changed = True
         if self.run_job is not None and self.run_job.done():
-            try:
-                result = self.run_job.result()
-            except OSError as error:
-                result = RunResult(self.run_request.source, "", False, "Run", output=(str(error),))
-            self.publish_result(result)
+            if self.tools.bitcalc.state.running:
+                try:
+                    result = self.run_job.result()
+                except Exception as error:
+                    result = BitCalcResult(diagnostics=(f"Calculator: {error}",))
+                self.tools.bitcalc.publish(result, self.tools.bitcalc.last_height)
+            else:
+                try:
+                    result = self.run_job.result()
+                except OSError as error:
+                    result = RunResult(self.run_request.source, "", False, "Run", output=(str(error),))
+                self.publish_result(result)
             self.run_job = self.run_request = None
             changed = True
         return changed
@@ -152,48 +159,28 @@ class Application:
         self.run_job = worker.submit(
             run_source, self.run_request, self.files, self.processes, self.cancel,
         )
+    def start_bitcalc(self, worker) -> None:
+        state = self.tools.bitcalc.state
+        if self.tools.mode != "bitcalc" or self.inventory_job is not None or self.run_job is not None:
+            return
+        if self.selection.selected is None:
+            self.tools.bitcalc.publish(BitCalcResult(diagnostics=("No usable GCC or Clang C++ driver found on PATH.",)), self.tools.bitcalc.last_height)
+            return
+        try:
+            source = state.source()
+        except OSError as error:
+            self.tools.bitcalc.publish(BitCalcResult(diagnostics=(f"Calculator template: {error}",)), self.tools.bitcalc.last_height)
+            return
+        self.run_request = RunRequest(source, self.selection.selected, self.selection.options)
+        self.run_job = worker.submit(run_bitcalc, self.run_request, self.files, self.processes, self.cancel)
+        state.running = True
+
     def start_pending_mirror_run(self, worker) -> None:
         """Start the latest mirror-triggered run once discovery and prior runs are idle."""
         if not self.mirror_run_pending or self.inventory_job is not None or self.run_job is not None:
             return
         self.mirror_run_pending = False
         self.start_run(worker)
-    def dispatch(self, action, layout, worker) -> None:
-        name = action.name
-        if name == "footer_mode":
-            self.footer_mode = "options" if action.value == self.footer_mode and action.value in ("help", "info") else action.value
-        elif name == "restore_maximize":
-            self.maximized_pane = None
-        elif name == "run":
-            self.mirror_run_pending = False
-            self.start_run(worker)
-        elif name == "activate":
-            self.activate(action.value, worker)
-        elif name == "select_include":
-            self.includes.select_name(action.value)
-        elif name == "source":
-            self.composer.editor_view.resume_caret_tracking()
-            self.editor.key(action.key, layout.source.height, editable=not self.mirror.connected)
-        elif name == "directory":
-            self.export.key(action.key)
-        elif name == "mirror_path":
-            self.mirror.key(action.key)
-        elif name == "includes":
-            if action.key.name == "enter" or action.key == Key("text", " "):
-                header = self.includes.selected_name()
-                if header is not None and not self.mirror.connected:
-                    self.editor.insert_include(header)
-            else:
-                self.includes.move(action.key.name, layout.includes.height)
-        elif name == "place_caret":
-            self.place_caret(action, layout)
-        elif name == "scroll_lines":
-            self.scroll_lines(action.value, action.lines, layout)
-        elif name == "resize":
-            self.resize_panes(action.value, layout)
-        elif name in ("assembly", "output"):
-            pane, rect = (self.assembly, layout.assembly_text) if name == "assembly" else (self.output, layout.output)
-            pane.scroll(action.key.name, rect.width, rect.height)
     def resize_panes(self, action: str, layout) -> None:
         """Resize one of the two shared pane boundaries by a single terminal cell."""
         if self.maximized_pane is not None:
@@ -209,7 +196,7 @@ class Application:
             return
         minimum_left, minimum_right = minimum_split_widths(
             len(self.editor.buffer.lines), len(self.assembly.lines),
-            len(self.output.lines), len(self.includes.entries),
+            len(self.output.lines), self.tools.line_count,
         )
         total_width = layout.source.width + layout.assembly.width
         minimum_left = max(total_width * 50 // 100, minimum_left)
@@ -222,78 +209,3 @@ class Application:
             layout.available_rows, layout.source.width + layout.assembly.width,
         )
         self.persistence.save_layout(LayoutState(horizontal, vertical))
-
-    def scroll_lines(self, pane: str, lines: int, layout) -> None:
-        if pane == "source":
-            self.composer.editor_view.scroll_lines(self.editor, lines, layout.source.height)
-        elif pane == "assembly":
-            rect = layout.assembly_text
-            self.assembly.scroll_lines(lines, rect.width, rect.height)
-        elif pane == "output":
-            rect = layout.output
-            self.output.scroll_lines(lines, rect.width, rect.height)
-        elif pane == "includes":
-            self.includes.scroll_lines(lines, layout.includes.height)
-
-    def place_caret(self, action, layout) -> None:
-        if action.value == "source":
-            self.composer.editor_view.place_caret(self.editor, action.row, action.column - layout.source_gutter)
-        elif action.value == "directory":
-            self.export.place_caret(action.column)
-        elif action.value == "mirror_path":
-            self.mirror.place_caret(action.column)
-    def activate(self, action: str, worker) -> None:
-        if action.startswith("maximize_"):
-            pane = action.removeprefix("maximize_")
-            if pane in ("source", "assembly", "output", "includes"):
-                self.maximized_pane = None if self.maximized_pane == pane else pane
-                self.router.set_focus(pane)
-        elif action.startswith("driver:"):
-            self.selection.select(action.removeprefix("driver:"))
-        elif action.startswith("flag:"):
-            self.selection.change_option(action.removeprefix("flag:"))
-        elif action.startswith("category:"):
-            self.includes.change_category(action.removeprefix("category:"))
-        elif action.startswith("include:"):
-            name = action.removeprefix("include:")
-            self.includes.select_name(name)
-            if not self.mirror.connected:
-                self.editor.insert_include(name)
-        elif action in ("undo", "redo"):
-            if not self.mirror.connected:
-                self.editor.apply_history(action)
-        elif action == "format" and not self.mirror.connected:
-            self.editor.format_source()
-        elif action == "reset":
-            if not self.mirror.connected:
-                self.editor.reset()
-        elif action == "clear":
-            if not self.mirror.connected:
-                self.editor.clear()
-        elif action == "copy":
-            if not self.mirror.connected:
-                self.editor.copy_selection()
-        elif action == "cut":
-            if not self.mirror.connected:
-                self.editor.cut_selection()
-        elif action == "paste":
-            if not self.mirror.connected:
-                self.editor.paste_selection()
-        elif action == "run":
-            self.mirror_run_pending = False
-            self.start_run(worker)
-        elif action in ("save", "export_md"):
-            started = datetime.now()
-            snapshot = ExportSnapshot(self.editor.buffer.text, self.result)
-            result = save_snapshot(snapshot, self.export.directory, self.cwd, started, self.files)
-            self.export.feedback = result.message
-        elif action == "save_cpp":
-            result = save_cpp(self.editor.buffer.text, self.export.directory, self.cwd, datetime.now(), self.files)
-            self.export.feedback = result.message
-        elif action == "connect":
-            if self.mirror.connect(self.files, self.cwd, self.editor):
-                self.composer.editor_view.resume_caret_tracking()
-        elif action == "disconnect":
-            self.mirror.disconnect()
-            self.mirror_run_pending = False
-            self.composer.editor_view.resume_caret_tracking()

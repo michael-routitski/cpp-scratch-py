@@ -22,6 +22,9 @@ INPUT_POLL_MS = 35
 ESCAPE_DELAY_MS = 25
 PATH_GUTTER = " > "
 TEMPLATE_SOURCE_PATH = Path(__file__).with_name("template.cpp")
+BITCALC_TEMPLATE_PATH = Path(__file__).with_name("bitcalc_template.cpp")
+BITCALC_REGISTERS = ("a", "b", "c", "d", "r")
+BITCALC_WIDTH = 64
 INCLUDES_CSV_PATH = Path(__file__).with_name("includes.csv")
 ASM_COMMENTS_PATH = Path(__file__).with_name("assembly_comments.csv")
 ASM_COMMENT_COLUMN = 40
@@ -34,7 +37,7 @@ SHORTCUTS = (
     "F1 Help | F2 Compiler options | F3 Application path | F5 Run | Alt+Arrows Focus | F10/Ctrl+C Quit | "
     "Ctrl+Alt+X/C/V Cut/Copy/Paste | Shift+Arrows Select | "
     "Shift+Alt/Ctrl+Arrows Resize | "
-    "Ctrl+Z Undo | Ctrl+Y Redo | Tab in Includes: filters | Enter/Space Select | Enter Export/Save path | "
+    "Ctrl+Z Undo | Ctrl+Y Redo | Tab in Tools: sections | Enter/Space Select | Enter Export/Save path | "
     "Arrows/Home/End/PgUp/PgDn Navigate | Backspace/Del Delete text"
 )
 COMPILER_FAMILIES = ("gcc", "clang")
@@ -58,6 +61,10 @@ CPP_EXPORT_FILENAME_FORMAT = "cpp-scratch_%y%m%d-%H%M%S.cpp"
 
 def get_source_template() -> str:
     return TEMPLATE_SOURCE_PATH.read_text(encoding="utf-8")
+
+
+def get_bitcalc_template() -> str:
+    return BITCALC_TEMPLATE_PATH.read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -100,6 +107,8 @@ class Style(Enum):
     OVERFLOW_STRONG = auto()
     SUCCESS = auto()
     ERROR = auto()
+    BIT_ZERO = auto()
+    BIT_ONE = auto()
     CONTENT = auto()
     COMMENT = auto()
     KEYWORD = auto()
@@ -189,6 +198,8 @@ APPEARANCES = {
     Style.SELECTION: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND),
     Style.SUCCESS: Appearance(Color.GREEN, bold=True),
     Style.ERROR: Appearance(Color.RED, bold=True),
+    Style.BIT_ZERO: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
+    Style.BIT_ONE: Appearance(Color.WHITE, bold=True),
     Style.CONTENT: Appearance(Color.CONTENT),
     Style.COMMENT: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
     Style.KEYWORD: Appearance(Color.YELLOW, bold=True, dim_fallback=True),

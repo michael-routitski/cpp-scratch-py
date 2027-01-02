@@ -1,0 +1,77 @@
+"""Own calculator working memory, source generation and immutable result data."""
+
+import re
+from dataclasses import dataclass
+
+from code_editor.editing import Editor
+from config.settings import BITCALC_REGISTERS, BITCALC_WIDTH, get_bitcalc_template
+
+Register = tuple[bool, ...]
+Registers = tuple[Register, ...]
+
+
+@dataclass(frozen=True)
+class BitCalcResult:
+    registers: Registers | None = None
+    diagnostics: tuple[str, ...] = ()
+
+
+def parse_registers(output: bytes) -> Registers:
+    """Require exactly five complete, ordered, binary register lines."""
+    lines = output.splitlines()
+    if len(lines) != len(BITCALC_REGISTERS):
+        raise ValueError("Expected five binary register lines")
+    result = []
+    for name, line in zip(BITCALC_REGISTERS, lines):
+        prefix = name.encode() + b":"
+        digits = line[len(prefix):]
+        if not line.startswith(prefix) or len(digits) != BITCALC_WIDTH or any(bit not in b"01" for bit in digits):
+            raise ValueError(f"Invalid binary register {name}")
+        result.append(tuple(bit == ord("1") for bit in digits))
+    return tuple(result)
+
+
+def zero_registers() -> list[list[bool]]:
+    return [[False] * BITCALC_WIDTH for _ in BITCALC_REGISTERS]
+
+
+class BitCalcState:
+    def __init__(self):
+        self.registers = zero_registers()
+        self.expression = Editor()
+        self.running = False
+        self.diagnostics: tuple[str, ...] = ()
+
+    def reset(self) -> None:
+        if not self.running:
+            self.registers = zero_registers()
+            self.diagnostics = ()
+
+    def edit_register(self, index: int, operation: str) -> None:
+        if self.running or not 0 <= index < len(BITCALC_REGISTERS) - 1:
+            return
+        register = self.registers[index]
+        if operation == "clear":
+            self.registers[index] = [False] * BITCALC_WIDTH
+        elif operation == "left":
+            self.registers[index] = register[1:] + [False]
+        elif operation == "right":
+            self.registers[index] = [False] + register[:-1]
+        elif operation.startswith("bit:"):
+            bit = int(operation.removeprefix("bit:"))
+            if 0 <= bit < BITCALC_WIDTH:
+                register[bit] = not register[bit]
+
+    def source(self) -> str:
+        replacements = {
+            name: "".join("1" if bit else "0" for bit in register)
+            for name, register in zip(BITCALC_REGISTERS, self.registers)
+        }
+        replacements["EXPRESSION"] = self.expression.buffer.text
+        return re.sub(r"@(a|b|c|d|r|EXPRESSION)@", lambda m: replacements[m[1]], get_bitcalc_template())
+
+    def publish(self, result: BitCalcResult) -> None:
+        if result.registers is not None:
+            self.registers = [list(register) for register in result.registers]
+        self.diagnostics = result.diagnostics
+        self.running = False

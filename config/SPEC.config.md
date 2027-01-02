@@ -21,4 +21,6 @@ int main() {
 }
 ```
 
-`includes.csv` is UTF-8 with `category,include,description`, unique names without angle brackets, descriptions of at most 32 characters, and categories `numerics`, `strings`, `STL`, `IO`. Expose a validated getter. `assembly_comments.csv` is UTF-8 with `instruction,comment`, unique lowercase x86 AT&T mnemonics and descriptions of 32–64 characters. Expose its path and annotation limits for [asm_display](../asm_display/SPEC.asm_display.md). Install all three data files beside `settings.py`.
+`includes.csv` is UTF-8 with `category,include,description`, unique names without angle brackets, descriptions of at most 32 characters, and categories `numerics`, `strings`, `STL`, `IO`. Expose a validated getter. `assembly_comments.csv` is UTF-8 with `instruction,comment`, unique lowercase x86 AT&T mnemonics and descriptions of 32–64 characters. Expose its path and annotation limits for [asm_display](../asm_display/SPEC.asm_display.md). Install all four data files beside `settings.py`.
+
+Store the calculator template in `bitcalc_template.cpp` with placeholders for five unsigned 64-bit register literals and user statements; emit five labeled binary rows. Expose its path and read helper. Define shared BIT_ZERO (dim) and BIT_ONE (full white) styles and register names/width in settings.

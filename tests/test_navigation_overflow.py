@@ -25,9 +25,9 @@ class NavigationTests(unittest.TestCase):
         app = self.make_application()
         for direction, pane in (
             ("right", "assembly"), ("right", "assembly"), ("left", "source"),
-            ("right", "assembly"), ("down", "includes"), ("down", "directory"),
-            ("down", "directory"), ("up", "includes"), ("up", "assembly"),
-            ("left", "source"), ("down", "output"), ("right", "includes"), ("left", "output"), ("up", "source"),
+            ("right", "assembly"), ("down", "tools"), ("down", "directory"),
+            ("down", "directory"), ("up", "tools"), ("up", "assembly"),
+            ("left", "source"), ("down", "output"), ("right", "tools"), ("left", "output"), ("up", "source"),
         ):
             with self.subTest(direction=direction, pane=pane):
                 self.move(app, direction)

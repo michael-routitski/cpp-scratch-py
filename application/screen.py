@@ -1,28 +1,14 @@
 """Compose all pane rows, focus targets and the cursor into a complete frame."""
 from dataclasses import dataclass
 from code_editor.view import EditorView
-from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER, SHORTCUTS
-from application.control_rows import ControlRow, render_controls
+from config.settings import MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH, PATH_GUTTER
 from application.layout import Layout, Rect, PaneSizing, maximized_layout, screen_layout
-from application.viewport import overflow_level
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Cursor, Span, Style, TerminalFrame
-SOURCE_ACTIVE_CONTROL_STYLES = {
-    "run": Style.RUN_ACTIVE,
-    "reset": Style.RESET_ACTIVE,
-    "clear": Style.CLEAR_ACTIVE,
-}
-PANE_GROUPS = {
-    "source_controls": ("source", "source_controls"),
-    "includes_filters": ("includes", "includes_filters"),
-    "save": ("save", "directory"),
-    "mirror": ("mirror", "mirror_path"),
-}
-@dataclass(frozen=True)
-class HitRegion:
-    rect: Rect
-    group: str
-    action: str | None = None
+from application.screen_parts import (
+    HitRegion, PANE_GROUPS, SOURCE_ACTIVE_CONTROL_STYLES, control_line, footer_mode_bar,
+    maximize_header, numbered_rows, resize_header, simple_header,
+)
 @dataclass(frozen=True)
 class Screen:
     frame: TerminalFrame
@@ -33,18 +19,18 @@ class FrameComposer:
     def __init__(self):
         self.editor_view = EditorView()
     def compose(
-        self, height, width, editor, assembly, output, includes, export, mirror,
+        self, height, width, editor, assembly, output, tools, export, mirror,
         controls, router, running, sizing: PaneSizing | None = None,
         maximized: str | None = None, footer_mode: str = "options", application_path: str = "",
     ):
-        if maximized in ("source", "assembly", "output", "includes"):
+        if maximized in ("source", "assembly", "output", "tools"):
             return self.compose_maximized(
-                height, width, editor, assembly, output, includes, controls, router,
+                height, width, editor, assembly, output, tools, controls, router,
                 running, maximized,
             )
         layout = screen_layout(
             height, width, len(editor.buffer.lines), len(assembly.lines),
-            len(output.lines), len(includes.entries),
+            len(output.lines), tools.line_count,
             sizing,
         )
         if layout is None:
@@ -57,7 +43,9 @@ class FrameComposer:
         cursor = None
         if router.focus == "source" and editor_cursor is not None:
             cursor = Cursor(layout.source_text.row + editor_cursor.row, layout.source_text.column + editor_cursor.column)
-        self.lower_panes(rows, hits, layout, output, includes, controls, router)
+        tools_cursor = self.lower_panes(rows, hits, layout, output, tools, controls, router)
+        if tools_cursor is not None:
+            cursor = tools_cursor
         self.footer_panes(rows, hits, layout, export, mirror, controls, router)
         if router.focus == "directory":
             _, caret = export.field(layout.export.width, focused=True)
@@ -71,12 +59,12 @@ class FrameComposer:
         ))
         return Screen(TerminalFrame(height, width, tuple(rows), cursor), layout, tuple(hits))
     def compose_maximized(
-        self, height, width, editor, assembly, output, includes, controls, router,
+        self, height, width, editor, assembly, output, tools, controls, router,
         running, pane,
     ):
         layout = maximized_layout(
             height, width, pane, len(editor.buffer.lines), len(assembly.lines),
-            len(output.lines), len(includes.entries),
+            len(output.lines), tools.line_count,
         )
         rows, hits = [], []
         cursor = None
@@ -112,21 +100,14 @@ class FrameComposer:
             ))
             hits.append(HitRegion(layout.output, "output"))
         else:
-            rows.append(maximize_header(simple_header("Includes", layout.includes_gutter, width), width, True, True))
+            rows.append(maximize_header(simple_header("Tools", layout.tools_gutter, width), width, True, True))
             filters = control_line(
-                controls["includes_filters"], "includes_filters", 1, width, router, hits,
-                margin=layout.includes_gutter,
+                controls["tools_controls"], "tools_controls", 1, width, router, hits,
+                margin=layout.tools_gutter, active_styles={"bitcalc_run": Style.RUN_ACTIVE, "bitcalc_reset": Style.RESET_ACTIVE},
             )
             rows.append(filters)
-            references = includes.rows(layout.includes_text.width, layout.includes.height, True)
-            rows.extend(numbered_rows(
-                references, includes.top, len(includes.entries), layout.includes_gutter, True,
-            ))
-            hits.extend(
-                HitRegion(Rect(layout.includes.row + index, 0, width, 1), "includes", f"include:{name}")
-                for index, name in enumerate(includes.visible_names(layout.includes.height))
-            )
-            hits.append(HitRegion(layout.includes, "includes"))
+            references, cursor = self.tools_body(layout, tools, router, hits, True)
+            rows.extend(references)
         hits.append(HitRegion(Rect(0, width - 4, 3, 1), pane, f"maximize_{pane}"))
         frame = TerminalFrame(height, width, tuple(rows[:height]), cursor)
         return Screen(frame, layout, tuple(hits), pane)
@@ -170,21 +151,22 @@ class FrameComposer:
         ))
         hits.extend((HitRegion(source, "source"), HitRegion(right, "assembly")))
         return cursor
-    def lower_panes(self, rows, hits, layout, output, includes, controls, router):
-        left, right = layout.output, layout.includes
+    def lower_panes(self, rows, hits, layout, output, tools, controls, router):
+        left, right = layout.output, layout.tools
         output_focused = router.focus == "output"
-        includes_focused = router.focus in PANE_GROUPS["includes_filters"]
+        tools_focused = router.focus in PANE_GROUPS["tools_controls"]
         output_title = output.header(left.width, focused=output_focused, margin=layout.output_gutter)
-        includes_title = resize_header(
-            "Includes", right.width, includes_focused, layout.includes_gutter, "^ v",
+        tools_title = resize_header(
+            "Tools", right.width, tools_focused, layout.tools_gutter, "^ v",
         )
         output_title = maximize_header(output_title, left.width, output_focused, False)
-        includes_title = maximize_header(includes_title, right.width, includes_focused, False)
+        tools_title = maximize_header(tools_title, right.width, tools_focused, False)
         filters = control_line(
-            controls["includes_filters"], "includes_filters", right.row - 1, right.width, router, hits,
-            column=right.column, margin=layout.includes_gutter,
+            controls["tools_controls"], "tools_controls", right.row - 1, right.width, router, hits,
+            column=right.column, margin=layout.tools_gutter,
+            active_styles={"bitcalc_run": Style.RUN_ACTIVE, "bitcalc_reset": Style.RESET_ACTIVE},
         )
-        rows.append((*output_title, *includes_title))
+        rows.append((*output_title, *tools_title))
         rows.append((
             *output.status(left.width, margin=layout.output_gutter, focused=output_focused), *filters,
         ))
@@ -192,25 +174,44 @@ class FrameComposer:
             output.rows(layout.output_text.width, left.height), output.top, len(output.lines),
             layout.output_gutter, output_focused,
         )
-        references = numbered_rows(
-            includes.rows(layout.includes_text.width, right.height, includes_focused), includes.top,
-            len(includes.entries), layout.includes_gutter, includes_focused,
-        )
+        references, cursor = self.tools_body(layout, tools, router, hits, tools_focused)
         rows.extend((*result, *reference) for result, reference in zip(results, references))
         hits.append(HitRegion(left, "output"))
-        hits.extend(
-            HitRegion(Rect(right.row + index, right.column, right.width, 1), "includes", f"include:{name}")
-            for index, name in enumerate(includes.visible_names(right.height))
-        )
         hits.extend((
-            HitRegion(Rect(right.row - 2, right.column, 1, 1), "includes", "resize_ctrl_up"),
-            HitRegion(Rect(right.row - 2, right.column + 2, 1, 1), "includes", "resize_ctrl_down"),
+            HitRegion(Rect(right.row - 2, right.column, 1, 1), "tools", "resize_ctrl_up"),
+            HitRegion(Rect(right.row - 2, right.column + 2, 1, 1), "tools", "resize_ctrl_down"),
         ))
         hits.extend((
             HitRegion(Rect(left.row - 2, left.column + left.width - 4, 3, 1), "output", "maximize_output"),
-            HitRegion(Rect(right.row - 2, right.column + right.width - 4, 3, 1), "includes", "maximize_includes"),
+            HitRegion(Rect(right.row - 2, right.column + right.width - 4, 3, 1), "tools", "maximize_tools"),
         ))
-        hits.append(HitRegion(right, "includes"))
+        return cursor
+
+    def tools_body(self, layout, tools, router, hits, focused):
+        rect = layout.tools
+        text = layout.tools_text
+        cursor = None
+        if tools.mode == "includes":
+            view = tools.includes
+            body = view.rows(text.width, rect.height, focused)
+            top = view.top
+            hits.extend(
+                HitRegion(Rect(rect.row + index, rect.column, rect.width, 1), "tools", f"include:{name}")
+                for index, name in enumerate(view.visible_names(rect.height))
+            )
+        else:
+            view = tools.bitcalc
+            body, regions, caret = view.render(text.width, rect.height, router.focus == "bitcalc_expression")
+            top = view.top
+            hits.extend(
+                HitRegion(Rect(text.row + hit.row, text.column + hit.column, hit.width, hit.height),
+                          hit.group, hit.action) for hit in regions
+            )
+            if caret is not None:
+                cursor = Cursor(text.row + caret.row, text.column + caret.column)
+        hits.append(HitRegion(rect, "tools"))
+        return numbered_rows(body, top, tools.line_count, layout.tools_gutter, focused), cursor
+
     def footer_panes(self, rows, hits, layout, export, mirror, controls, router):
         left, right = layout.mirror, layout.export
         rows.append((
@@ -228,69 +229,6 @@ class FrameComposer:
         rows.append((*mirror_row, *export_row))
         hits.append(HitRegion(left, "mirror_path"))
         hits.append(HitRegion(right, "directory"))
-def numbered_rows(rows, top: int, count: int, width: int, focused: bool):
-    style = Style.GUTTER_ACTIVE if focused else Style.GUTTER_INACTIVE
-    visible = len(rows)
-    for index, (number, row) in enumerate(zip(range(top + 1, top + visible + 1), rows)):
-        label = f" {number:>{width - 2}} " if number <= count else ""
-        tone = overflow_level(index, visible, top, count)
-        gutter = fit_row((Span(label, style, tone),), width, fill=style)
-        yield (*gutter, *row)
-def resize_header(title: str, width: int, focused: bool, margin: int, buttons: str):
-    """Render two bold one-cell resize controls over a pane's line-number gutter."""
-    header_style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-    button_style = Style.RESIZE_BUTTON_ACTIVE if focused else Style.RESIZE_BUTTON_INACTIVE
-    gutter_padding = max(0, margin - len(buttons))
-    return fit_row(
-        (
-            Span(buttons, button_style),
-            Span(" " * gutter_padding, header_style),
-            Span(title, header_style),
-        ),
-        width,
-        fill=header_style,
-    )
-def simple_header(title: str, margin: int, width: int):
-    style = Style.HEADER_ACTIVE
-    return fit_row((Span(" " * margin, style), Span(title, style)), width, fill=style)
-def maximize_header(row, width: int, focused: bool, maximized: bool):
-    """Overlay the right-aligned maximize toggle without shifting pane controls."""
-    style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-    button = "[X]" if maximized else "[M]"
-    return (*fit_row(row, max(0, width - 4)), Span(button, style), Span(" ", style))
-def footer_mode_bar(width: int, row_index: int, compiler_row: ControlRow, router, mode: str, application_path: str, hits):
-    """Render the fixed-background modal footer and its compiler controls."""
-    if mode == "options":
-        focus = router.active_control("compiler", compiler_row.controls) if router.focus == "compiler" else None
-        spans, controls = render_controls(
-            compiler_row, width, focus, Style.HEADER_INACTIVE, Style.HEADER_INACTIVE,
-        )
-        hits.extend(
-            HitRegion(Rect(row_index, control.start, control.stop - control.start, 1), "compiler", control.action)
-            for control in controls
-        )
-        return spans
-    if mode == "info":
-        text = f"Application path: {application_path}"
-    else:
-        text = SHORTCUTS
-    return fit_row((Span(text, Style.HEADER_INACTIVE),), width, fill=Style.HEADER_INACTIVE)
-def control_line(
-    row: ControlRow, group: str, index: int, width: int, router, hits, *,
-    column=0, margin=0, active_styles=None,
-):
-    focus = router.active_control(group, row.controls) if router.focus == group else None
-    focused = False
-    focused = router.focus in PANE_GROUPS[group]
-    style = Style.HEADER_ACTIVE if focused else Style.HEADER_INACTIVE
-    disabled = Style.HEADER_DISABLED_ACTIVE if focused else Style.HEADER_INACTIVE
-    styles = active_styles if focused and active_styles else None
-    spans, controls = render_controls(row, width - margin, focus, style, disabled, styles)
-    hits.extend(
-        HitRegion(Rect(index, column + margin + control.start, control.stop - control.start, 1), group, control.action)
-        for control in controls
-    )
-    return (Span(" " * margin, style), *spans) if margin else spans
 def resize_notice(height: int, width: int) -> Screen:
     notice = f"Resize terminal to at least {MIN_TERMINAL_WIDTH} x {MIN_TERMINAL_HEIGHT}  (F10 quits)"
     rows = (fit_row((Span(notice),), width),)

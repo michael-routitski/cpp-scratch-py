@@ -31,7 +31,7 @@ scpp path/to/example.cpp --mirror
 
 The path must name a readable UTF-8 `.cpp` file. Relative paths are resolved from the launch directory; quote paths containing spaces. An explicitly supplied file takes precedence over the saved Source buffer. Without `--mirror` it is an editable copy: use Export to save it. With `--mirror`, subsequent external saves are watched and run automatically. `--mirror` by itself is ignored.
 
-The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes, with their headers at terminal row 0. Output and Includes share the row below it. Both splits are 50/50. Source, Assembly, Output and Includes have numbered gutters. The bottom footer is split with Mirror on the left below Output and Markdown Export on the right below Includes, followed by a modal footer bar.
+The terminal needs at least 40 columns and 12 rows. Source and Assembly share the top row of panes, with their headers at terminal row 0. Output and Tools share the row below it. Both splits are 50/50. Source, Assembly, Output and Tools have numbered gutters. The bottom footer is split with Mirror on the left below Output and Markdown Export on the right below Tools, followed by a modal footer bar.
 
 The compiler menu inventories `g++`, `clang++`, and versioned names such as `g++-12` and `clang++-19`. Clang is selected when available, with GCC as the fallback. Both start with `-O0` and `-g`. Each compiler family keeps its own options. Compiler listings and option checkboxes share one line in the default footer mode, separated by `|`.
 
@@ -55,9 +55,9 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
 | Format source | **Format** in the Source header |
 | Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
-| Build and run | F5 |
-| Scroll Assembly, Output, or Includes | Arrows, Page Up / Page Down, Home / End |
-| Switch between the Includes list and its category buttons | Tab |
+| Build and run Source or focused Bit Calc | F5 |
+| Scroll Assembly, Output, or Tools | Arrows, Page Up / Page Down, Home / End |
+| Cycle Tools body and toolbar (Bit Calc: memory, expression, toolbar) | Tab |
 | Insert the selected include | Enter / Space in the Includes list |
 | Export Markdown or save the source as C++ | Focus Export, choose **Complete - md** or **Source - cpp**, then Enter |
 | Connect or disconnect a mirrored C++ file | Enter in the Mirror path field, or the Connect/Disconnect buttons |
@@ -65,13 +65,19 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 
 In terminals with mouse reporting, click controls or pane bodies and use the wheel to scroll the text pane under the pointer.
 
-Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Includes. Output leads to Mirror and Includes leads to Export. Move up from the source editor to reach its toolbar and footer compiler controls.
+Alt+Left and Alt+Right move between panes in the same row. Alt+Down takes Source to Output or Assembly to Tools. Output leads to Mirror and Tools leads to Export. Move up from the source editor to reach its toolbar and footer compiler controls.
 
-Shift+Alt+Up/Down or Shift+Ctrl+Up/Down moves the shared boundary between the upper and middle rows. Shift+Alt+Left/Right or Shift+Ctrl+Left/Right moves the shared center boundary across all three rows. The `<` and `>` buttons in the Assembly header resize the center boundary; the `^` and `v` buttons in the Includes header resize the horizontal boundary. Double-click `^` centers the upper and middle pane heights; double-click `v` gives the middle panes their minimum height. The footer panes cannot be resized vertically; each pane is clamped to a header plus one content line and a gutter plus eight content columns.
+Shift+Alt+Up/Down or Shift+Ctrl+Up/Down moves the shared boundary between the upper and middle rows. Shift+Alt+Left/Right or Shift+Ctrl+Left/Right moves the shared center boundary across all three rows. The `<` and `>` buttons in the Assembly header resize the center boundary; the `^` and `v` buttons in the Tools header resize the horizontal boundary. Double-click `^` centers the upper and middle pane heights; double-click `v` gives the middle panes their minimum height. The footer panes cannot be resized vertically; each pane is clamped to a header plus one content line and a gutter plus eight content columns.
 
 Enter a C++ path in the Mirror field and activate **Connect** to load it into Source and watch for saved changes. Each detected save updates Source and automatically runs it. While connected, Source is scrollable but read-only and only **Run** remains enabled. Activate **Disconnect** to clear the path and restore editing.
 
-Includes lists common C++17 and POSIX headers from `config/includes.csv`. Choose a category to filter and choose it again to clear the filter. Click a header or press Enter on it to insert it into Source. Headers already in the source are hidden. Ctrl+Z undoes insertion from either Includes or Source.
+Tools opens in Includes mode, which lists common C++17 and POSIX headers from `config/includes.csv`. Choose a category to filter and choose it again to clear the filter. Click a header or press Enter on it to insert it into Source. Headers already in the source are hidden. Ctrl+Z undoes insertion from either Includes or Source.
+
+**Bit Calc** is the other Tools mode. Click [Bit Calc] in the second header row. Five 64-bit registers (a, b, c, d, r) display eight groups of eight bits. Click a bit to toggle it in a–d; r is read-only in the UI but writable by C++ code. Each editable register has [X] clear, [<<] logical left shift and [>>] logical right shift. [Reset Vars] zeros all five without changing the expression. Ones are bright white; zeros are dim.
+
+Enter C++17 statements below Expression: (for example, `b = a; c = b; d = c; r = a | d;`). [Run] or F5 with Bit Calc focused compiles and runs the statements using the selected compiler and flags, then updates the five registers together. There is no separate result pane. Errors appear below the expression and preserve the memory values. The program must complete normally and emit the template's five register lines without extra runtime output. Source, Assembly and Output are unaffected. The calculator uses the existing compilation and execution limits but skips assembly generation. Memory and expression are retained while switching tools, not across restarts; editing and tool switching are locked while running.
+
+Use [M] to maximize Tools for the full bit rows, or use arrows in memory focus for vertical/horizontal scrolling. Tab cycles memory, expression and toolbar; the expression supports normal text input, selection, clipboard and undo/redo. Mouse wheel scrolls the body. The calculator can be used while Source is mirrored.
 
 Dimmed text at the top or bottom of a pane indicates that more lines are available in that direction. The color palette, keyboard reference, and shared defaults are in `config/settings.py`.
 

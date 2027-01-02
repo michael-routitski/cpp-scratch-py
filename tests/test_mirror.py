@@ -74,9 +74,9 @@ class MirrorApplicationTests(unittest.TestCase):
         app.mirror.connected = True
         app.dispatch(Action("source", key=Key("text", "x")), app.compose_screen().layout, Mock())
         self.assertEqual(app.editor.buffer.text, original)
-        app.includes.refresh(app.editor)
-        app.includes.select_name("cstdio")
-        app.dispatch(Action("includes", key=Key("enter")), app.compose_screen().layout, Mock())
+        app.tools.includes.refresh(app.editor)
+        app.tools.includes.select_name("cstdio")
+        app.dispatch(Action("tools", key=Key("enter")), app.compose_screen().layout, Mock())
         self.assertNotIn("#include <cstdio>", app.editor.buffer.text)
 
     def test_mirror_change_queues_the_same_run_entry_point(self):

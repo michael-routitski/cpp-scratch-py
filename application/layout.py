@@ -29,7 +29,7 @@ class Layout:
     source: Rect
     assembly: Rect
     output: Rect
-    includes: Rect
+    tools: Rect
     export_header: int
     mirror_header: int
     export_field: int
@@ -39,7 +39,7 @@ class Layout:
     source_gutter: int
     assembly_gutter: int
     output_gutter: int
-    includes_gutter: int
+    tools_gutter: int
 
     @property
     def source_text(self) -> Rect:
@@ -54,8 +54,8 @@ class Layout:
         return self.output.inset_left(self.output_gutter)
 
     @property
-    def includes_text(self) -> Rect:
-        return self.includes.inset_left(self.includes_gutter)
+    def tools_text(self) -> Rect:
+        return self.tools.inset_left(self.tools_gutter)
 
     @property
     def available_rows(self) -> int:
@@ -135,10 +135,10 @@ def minimum_pane_width(line_count: int) -> int:
     return gutter + MIN_PANE_CONTENT_COLUMNS
 
 
-def minimum_split_widths(source_lines: int, assembly_lines: int, output_lines: int, includes_lines: int) -> tuple[int, int]:
+def minimum_split_widths(source_lines: int, assembly_lines: int, output_lines: int, tools_lines: int) -> tuple[int, int]:
     """Calculate the minimum widths for the shared left and right pane columns."""
     left = max(minimum_pane_width(source_lines), minimum_pane_width(output_lines))
-    right = max(minimum_pane_width(assembly_lines), minimum_pane_width(includes_lines))
+    right = max(minimum_pane_width(assembly_lines), minimum_pane_width(tools_lines))
     path_minimum = len(PATH_GUTTER) + MIN_PANE_CONTENT_COLUMNS
     return max(left, path_minimum), max(right, path_minimum)
 
@@ -149,7 +149,7 @@ def screen_layout(
     source_lines: int = 1,
     assembly_lines: int = 0,
     output_lines: int = 0,
-    includes_lines: int = 0,
+    tools_lines: int = 0,
     sizing: PaneSizing | None = None,
 ) -> Layout | None:
     if height < MIN_TERMINAL_HEIGHT or width < MIN_TERMINAL_WIDTH:
@@ -166,7 +166,7 @@ def screen_layout(
         split_height = max(2, min(available - MIN_OUTPUT_HEIGHT, sizing.upper_rows))
         output_height = available - split_height
     minimum_left, minimum_right = minimum_split_widths(
-        source_lines, assembly_lines, output_lines, includes_lines,
+        source_lines, assembly_lines, output_lines, tools_lines,
     )
     source_width = width * SOURCE_WIDTH_PERCENT // 100
     minimum_left = max(width * SOURCE_WIDTH_PERCENT // 100, minimum_left)
@@ -185,7 +185,7 @@ def screen_layout(
         Rect(height - 2, source_width, assembly_width, 1),
         Rect(height - 2, 0, source_width, 1),
         gutter_width(source_lines, source_width), gutter_width(assembly_lines, assembly_width),
-        gutter_width(output_lines, source_width), gutter_width(includes_lines, assembly_width),
+        gutter_width(output_lines, source_width), gutter_width(tools_lines, assembly_width),
     )
 
 
@@ -196,7 +196,7 @@ def maximized_layout(
     source_lines: int = 1,
     assembly_lines: int = 0,
     output_lines: int = 0,
-    includes_lines: int = 0,
+    tools_lines: int = 0,
 ) -> Layout:
     """Build a transient layout containing only the requested pane.
 
@@ -204,21 +204,21 @@ def maximized_layout(
     layout can therefore be reconstructed unchanged as soon as the mode ends.
     """
     zero = Rect(0, 0, 0, 0)
-    body_row = 2 if pane in ("output", "includes") else 1
+    body_row = 2 if pane in ("output", "tools") else 1
     body = Rect(body_row, 0, width, max(0, height - body_row))
     source = body if pane == "source" else zero
     assembly = body if pane == "assembly" else zero
     output = body if pane == "output" else zero
-    includes = body if pane == "includes" else zero
+    tools = body if pane == "tools" else zero
 
     def selected_gutter(line_count: int) -> int:
-        return gutter_width(line_count, width) if pane in ("source", "assembly", "output", "includes") else 0
+        return gutter_width(line_count, width) if pane in ("source", "assembly", "output", "tools") else 0
 
     return Layout(
-        source, assembly, output, includes,
+        source, assembly, output, tools,
         0, 0, 0, 0, zero, zero,
         selected_gutter(source_lines), selected_gutter(assembly_lines),
-        selected_gutter(output_lines), selected_gutter(includes_lines),
+        selected_gutter(output_lines), selected_gutter(tools_lines),
     )
 
 
