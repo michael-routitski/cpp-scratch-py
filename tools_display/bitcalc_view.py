@@ -11,7 +11,10 @@ from terminal_kernel.types import Cursor, Row, Span, Style
 from tools_display.bitcalc import BitCalcResult, BitCalcState
 
 EXPRESSION_START = len(BITCALC_REGISTERS) + 1
-REGISTER_CONTROLS = (("clear", "[X]"), ("left", "[<<]"), ("right", "[>>]"))
+REGISTER_CONTROLS = (
+    ("clear", "[X]"), ("left", "[<<]"), ("right", "[>>]"),
+    ("left8", "[<<8]"), ("right8", "[>>8]"), ("or7f", "[|0x7F]"),
+)
 
 
 @dataclass(frozen=True)
@@ -41,7 +44,7 @@ def register_row(index: int, bits: list[bool], editable: bool) -> tuple[Row, tup
         for operation, label in REGISTER_CONTROLS:
             spans.append(Span(" ", Style.CONTENT))
             column += 1
-            spans.append(Span(label, Style.MENU_ACTIVE if editable else Style.MENU_INACTIVE))
+            spans.append(Span(label, Style.MENU_INACTIVE))
             if editable:
                 hits.append((column, len(label), f"bitcalc_reg:{index}:{operation}"))
             column += len(label)

@@ -57,6 +57,12 @@ class BitCalcState:
             self.registers[index] = register[1:] + [False]
         elif operation == "right":
             self.registers[index] = [False] + register[:-1]
+        elif operation == "left8":
+            self.registers[index] = register[8:] + [False] * 8
+        elif operation == "right8":
+            self.registers[index] = [False] * 8 + register[:-8]
+        elif operation == "or7f":
+            register[-8:] = [True] * 8
         elif operation.startswith("bit:"):
             bit = int(operation.removeprefix("bit:"))
             if 0 <= bit < BITCALC_WIDTH:
