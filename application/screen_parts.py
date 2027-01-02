@@ -74,7 +74,7 @@ def footer_mode_bar(width: int, row_index: int, compiler_row: ControlRow, router
     return fit_row((Span(text, Style.HEADER_INACTIVE),), width, fill=Style.HEADER_INACTIVE)
 def control_line(
     row: ControlRow, group: str, index: int, width: int, router, hits, *,
-    column=0, margin=0, active_styles=None,
+    column=0, margin=0, active_styles=None, resize_buttons=None,
 ):
     focus = router.active_control(group, row.controls) if router.focus == group else None
     focused = False
@@ -87,4 +87,8 @@ def control_line(
         HitRegion(Rect(index, column + margin + control.start, control.stop - control.start, 1), group, control.action)
         for control in controls
     )
-    return (Span(" " * margin, style), *spans) if margin else spans
+    line = (Span(" " * margin, style), *spans) if margin else spans
+    if resize_buttons is not None:
+        button_style = Style.RESIZE_BUTTON_ACTIVE if focused else Style.RESIZE_BUTTON_INACTIVE
+        line = (Span(resize_buttons, button_style), *line[1:])
+    return line

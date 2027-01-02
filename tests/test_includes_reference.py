@@ -112,7 +112,8 @@ class IncludePickerTests(unittest.TestCase):
         self.assertEqual(header.index("Source"), layout.source_text.column)
         self.assertEqual(header.index("Assembly"), layout.assembly_text.column)
         self.assertEqual(lower.index("Output"), layout.source_text.column)
-        self.assertEqual(lower.index("Tools"), layout.assembly_text.column)
+        self.assertEqual(lower.index("Tools"), layout.tools.column + layout.tools_gutter)
+        self.assertIn("Tools [Includes*] [Bcalc] |", lower)
 
     def test_lower_panes_have_numbered_gutters_and_aligned_colored_include_names(self):
         self.app.output.replace(("first output", "second output"))
@@ -121,7 +122,7 @@ class IncludePickerTests(unittest.TestCase):
         output_row = page.frame.rows[layout.output.row]
         include_row = page.frame.rows[layout.tools.row]
         self.assertEqual(output_row[0], Span("  1 ", Style.GUTTER_INACTIVE))
-        self.assertEqual(include_row[layout.tools_gutter], Span("  ", Style.CONTENT))
+        self.assertEqual(include_row[layout.tools_gutter].style, Style.DIRECTIVE)
         self.assertEqual(layout.output_text.column, layout.output.column + layout.output_gutter)
         self.assertEqual(layout.tools_text.column, layout.tools.column + layout.tools_gutter)
 
@@ -144,7 +145,7 @@ class IncludePickerTests(unittest.TestCase):
         active = self.app.compose_screen()
         self.assertEqual(
             [span.style for span in active.frame.rows[active.layout.tools.row]
-             if span.text == "  1 "][1], Style.GUTTER_ACTIVE,
+             if span.text == "  1 "][0], Style.GUTTER_ACTIVE,
         )
 
     def test_first_include_row_click_only_activates_then_second_click_inserts(self):

@@ -79,7 +79,7 @@ class ResizeInputTests(unittest.TestCase):
         page = app.compose_screen()
 
         self.assertIn("< >", "".join(span.text for span in page.frame.rows[page.layout.assembly.row - 1]))
-        self.assertIn("^ v", "".join(span.text for span in page.frame.rows[page.layout.tools.row - 2]))
+        self.assertIn("^ v", "".join(span.text for span in page.frame.rows[page.layout.tools.row - 1]))
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_INACTIVE].bold)
         self.assertTrue(APPEARANCES[Style.RESIZE_BUTTON_ACTIVE].bold)
 
@@ -145,7 +145,7 @@ class ResizeInputTests(unittest.TestCase):
         self.assertEqual(action.value, "ctrl_down_min")
         app.dispatch(action, centered, Mock())
         minimized = app.compose_screen().layout
-        self.assertEqual((minimized.output.height, minimized.tools.height), (1, 1))
+        self.assertEqual((minimized.output.height, minimized.tools.height), (1, 2))
 
 
 if __name__ == "__main__":

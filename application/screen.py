@@ -100,12 +100,12 @@ class FrameComposer:
             ))
             hits.append(HitRegion(layout.output, "output"))
         else:
-            rows.append(maximize_header(simple_header("Tools", layout.tools_gutter, width), width, True, True))
-            filters = control_line(
-                controls["tools_controls"], "tools_controls", 1, width, router, hits,
-                margin=layout.tools_gutter, active_styles={"bitcalc_run": Style.RUN_ACTIVE, "bitcalc_reset": Style.RESET_ACTIVE},
+            tool_header = control_line(
+                controls["tools_controls"], "tools_controls", 0, width, router, hits,
+                margin=layout.tools_gutter,
+                active_styles={"bitcalc_run": Style.RUN_ACTIVE, "bitcalc_reset": Style.RESET_ACTIVE},
             )
-            rows.append(filters)
+            rows.append(maximize_header(tool_header, width, True, True))
             references, cursor = self.tools_body(layout, tools, router, hits, True)
             rows.extend(references)
         hits.append(HitRegion(Rect(0, width - 4, 3, 1), pane, f"maximize_{pane}"))
@@ -156,34 +156,31 @@ class FrameComposer:
         output_focused = router.focus == "output"
         tools_focused = router.focus in PANE_GROUPS["tools_controls"]
         output_title = output.header(left.width, focused=output_focused, margin=layout.output_gutter)
-        tools_title = resize_header(
-            "Tools", right.width, tools_focused, layout.tools_gutter, "^ v",
-        )
-        output_title = maximize_header(output_title, left.width, output_focused, False)
-        tools_title = maximize_header(tools_title, right.width, tools_focused, False)
-        filters = control_line(
+        tools_title = control_line(
             controls["tools_controls"], "tools_controls", right.row - 1, right.width, router, hits,
             column=right.column, margin=layout.tools_gutter,
             active_styles={"bitcalc_run": Style.RUN_ACTIVE, "bitcalc_reset": Style.RESET_ACTIVE},
+            resize_buttons="^ v ",
         )
+        output_title = maximize_header(output_title, left.width, output_focused, False)
+        tools_title = maximize_header(tools_title, right.width, tools_focused, False)
         rows.append((*output_title, *tools_title))
-        rows.append((
-            *output.status(left.width, margin=layout.output_gutter, focused=output_focused), *filters,
-        ))
         results = numbered_rows(
             output.rows(layout.output_text.width, left.height), output.top, len(output.lines),
             layout.output_gutter, output_focused,
         )
         references, cursor = self.tools_body(layout, tools, router, hits, tools_focused)
-        rows.extend((*result, *reference) for result, reference in zip(results, references))
+        first_tool_row, *tool_rows = references
+        rows.append((*output.status(left.width, margin=layout.output_gutter, focused=output_focused), *first_tool_row))
+        rows.extend((*result, *reference) for result, reference in zip(results, tool_rows))
         hits.append(HitRegion(left, "output"))
         hits.extend((
-            HitRegion(Rect(right.row - 2, right.column, 1, 1), "tools", "resize_ctrl_up"),
-            HitRegion(Rect(right.row - 2, right.column + 2, 1, 1), "tools", "resize_ctrl_down"),
+            HitRegion(Rect(right.row - 1, right.column, 1, 1), "tools", "resize_ctrl_up"),
+            HitRegion(Rect(right.row - 1, right.column + 2, 1, 1), "tools", "resize_ctrl_down"),
         ))
         hits.extend((
             HitRegion(Rect(left.row - 2, left.column + left.width - 4, 3, 1), "output", "maximize_output"),
-            HitRegion(Rect(right.row - 2, right.column + right.width - 4, 3, 1), "tools", "maximize_tools"),
+            HitRegion(Rect(right.row - 1, right.column + right.width - 4, 3, 1), "tools", "maximize_tools"),
         ))
         return cursor
 

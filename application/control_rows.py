@@ -13,6 +13,7 @@ class ControlRow:
     separator: str = " "
     fixed_text: str = ""
     fixed_style: Style | None = None
+    separators_after: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -32,10 +33,12 @@ def render_controls(
     spans = []
     controls = []
     column = 0
+    previous = None
     for index, control in enumerate(row.controls):
         if index:
-            spans.append(Span(row.separator, style))
-            column += cell_width(row.separator, column)
+            separator = " | " if previous in row.separators_after else row.separator
+            spans.append(Span(separator, style))
+            column += cell_width(separator, column)
         label = focused_label(control.label) if control.action == focus else control.label
         control_style = active_styles.get(control.action, style) if active_styles else style
         spans.append(Span(label, control_style if control.enabled else disabled_style))
@@ -43,6 +46,7 @@ def render_controls(
         if control.enabled:
             controls.append(ControlHit(column, end, control.action))
         column = end
+        previous = control.action
     if row.fixed_text:
         spans.append(Span(row.fixed_text, row.fixed_style or style))
     offset = focus_offset(controls, focus, body_width)

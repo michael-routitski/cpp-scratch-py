@@ -24,14 +24,16 @@ class ToolsView:
         running = self.bitcalc.state.running
         modes = tuple(
             Control(f"tool:{mode}", f"[{label}{'*' if self.mode == mode else ''}]", not running)
-            for mode, label in (("includes", "Includes"), ("bitcalc", "Bit Calc"))
+            for mode, label in (("includes", "Includes"), ("bitcalc", "Bcalc"))
         )
         if self.mode == "includes":
-            return ControlRow("", (*modes, *self.includes.filters().controls))
+            return ControlRow("Tools ", (*modes, *self.includes.filters().controls),
+                              separators_after=("tool:bitcalc",))
         state = self.bitcalc.state
-        return ControlRow("", (*modes,
-                               Control("bitcalc_history_back", "[Var Hist Back]", state.can_history_back),
-                               Control("bitcalc_history_forward", "[Var Hist Forw]", state.can_history_forward),
-                               Control("bitcalc_reset", "[Reset Vars]", not running),
+        return ControlRow("Tools ", (*modes,
+                               Control("bitcalc_history_back", "[Hist B]", state.can_history_back),
+                               Control("bitcalc_history_forward", "[Hist F]", state.can_history_forward),
+                               Control("bitcalc_reset", "[Reset]", not running),
                                Control("bitcalc_run", "[Run]", can_run and not running)),
-                          fixed_text=" Running..." if running else "")
+                          fixed_text=" Running..." if running else "",
+                          separators_after=("tool:bitcalc",))

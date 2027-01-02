@@ -180,7 +180,7 @@ def screen_layout(
         Rect(1, 0, source_width, split_height - 1),
         Rect(1, source_width, assembly_width, split_height - 1),
         Rect(2 + split_height, 0, source_width, output_height - 2),
-        Rect(2 + split_height, source_width, assembly_width, output_height - 2),
+        Rect(1 + split_height, source_width, assembly_width, output_height - 1),
         height - 3, height - 3, height - 2, height - 2,
         Rect(height - 2, source_width, assembly_width, 1),
         Rect(height - 2, 0, source_width, 1),
@@ -204,7 +204,7 @@ def maximized_layout(
     layout can therefore be reconstructed unchanged as soon as the mode ends.
     """
     zero = Rect(0, 0, 0, 0)
-    body_row = 2 if pane in ("output", "tools") else 1
+    body_row = 2 if pane == "output" else 1
     body = Rect(body_row, 0, width, max(0, height - body_row))
     source = body if pane == "source" else zero
     assembly = body if pane == "assembly" else zero
