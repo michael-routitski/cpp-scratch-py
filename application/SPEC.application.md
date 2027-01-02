@@ -8,7 +8,7 @@
 
 `startup.py` accepts `scpp [--mirror] [cpp_file]`, including `scpp file.cpp --mirror`. The optional path must name a readable regular UTF-8 file with a supplied `.cpp` suffix. Resolve relative paths from the launch directory and expand `~`; paths with spaces are supported when quoted by the shell. Validate and read before initializing curses; reject invalid extensions, missing, non-regular, unreadable or invalid UTF-8 files with a concise error and nonzero exit. An explicit file supersedes restored source and the template without an undo entry. Without `--mirror`, load an editable copy without overwriting the input on edits or Run. With it, connect the existing mirror, show its path, and use its normal read-only and external-change behavior. Restore the terminal and report a failed connection. Ignore `--mirror` without a file. Restore layout regardless of source choice.
 
-`app.py` coordinates discovery, one background compile/run job at a time (Source or Bit Calc), source snapshots, result publication, mirror polling, pending mirror reruns, persistence, export snapshots and quit/cancellation. Calculator jobs publish only to calculator state, never to Source/Assembly/Output. Preserve pending mirror reruns while calculator is busy. Keep the last completed result visible while a run is in progress and publish its command, annotated assembly, status and output as one coherent result. Only the main thread changes UI state or calls the terminal. Leave editing and quit responsive while discovery or compilation runs.
+`app.py` coordinates discovery, one background compile/run job at a time (Source or Bit Calc), the shared application clipboard, source snapshots, result publication, mirror polling, pending mirror reruns, persistence, export snapshots and quit/cancellation. Calculator jobs publish only to calculator state, never to Source/Assembly/Output. Preserve pending mirror reruns while calculator is busy. Keep the last completed result visible while a run is in progress and publish its command, annotated assembly, status and output as one coherent result. Only the main thread changes UI state or calls the terminal. Leave editing and quit responsive while discovery or compilation runs.
 
 ## Layout and focus
 
@@ -34,6 +34,7 @@ Compose before presentation; reuse unchanged rows and commit at most once per pr
 
 - `startup.py`: command-line parsing, validation, source application and mirror startup.
 - `app.py`: event loop, capability coordination, job lifecycle and result publishing.
+- `clipboard.py`: shared in-app text and terminal clipboard coordination.
 - `layout.py`: pane rectangles, responsive widths, shared divider positions and maximized geometry.
 - `input_router.py`: focus navigation and conversion of terminal events and hit regions to actions.
 - `screen.py`: compose pane rows, headers, gutters, footer, cursor and hit regions.

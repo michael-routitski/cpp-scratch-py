@@ -15,13 +15,7 @@ class Editor:
     buffer: SourceBuffer = field(default_factory=SourceBuffer)
     history: EditHistory = field(default_factory=EditHistory)
     revision: int = 0
-    copied_text: str | None = None
     selection_anchor: Position | None = None
-
-    @property
-    def copied_line(self) -> str | None:
-        """Compatibility view for callers that previously inspected the line clipboard."""
-        return self.copied_text
 
     @property
     def selection_range(self) -> tuple[Position, Position] | None:
@@ -74,47 +68,43 @@ class Editor:
             position = Position(len(lines) - 1, len(lines[-1]))
             self.replace(position, position, "\n" + directive, caret=caret)
 
-    def copy_line(self) -> None:
-        self.copied_text = self.buffer.lines[self.buffer.caret.row]
+    def copy_line(self) -> str:
+        return self.buffer.lines[self.buffer.caret.row]
 
-    def cut_line(self) -> None:
-        self.copy_line()
+    def cut_line(self) -> str:
+        text = self.copy_line()
         row = self.buffer.caret.row
         start, end, caret = self.buffer.whole_line_range(row)
         self.replace(start, end, "", caret=caret)
+        return text
 
-    def paste_line(self) -> None:
-        if self.copied_text is None:
-            return
+    def paste_line(self, text: str) -> None:
         row = self.buffer.caret.row
         current = self.buffer.lines[row]
         end = Position(row, len(current))
         if current.strip():
-            self.replace(end, end, "\n" + self.copied_text, caret=Position(row + 1))
+            self.replace(end, end, "\n" + text, caret=Position(row + 1))
         else:
-            self.replace(Position(row), end, self.copied_text, caret=Position(row))
+            self.replace(Position(row), end, text, caret=Position(row))
 
-    def copy_selection(self) -> bool:
+    def copy_selection(self) -> str | None:
         selected = self.selection_range
         if selected is None:
-            return False
-        self.copied_text = self.buffer.text_between(*selected)
-        return True
+            return None
+        return self.buffer.text_between(*selected)
 
-    def cut_selection(self) -> bool:
+    def cut_selection(self) -> str | None:
         selected = self.selection_range
         if selected is None:
-            return False
-        self.copied_text = self.buffer.text_between(*selected)
+            return None
+        text = self.buffer.text_between(*selected)
         self.replace(*selected, "", caret=selected[0])
-        return True
+        return text
 
-    def paste_selection(self) -> bool:
-        if self.copied_text is None:
-            return False
+    def paste_selection(self, text: str) -> bool:
         selected = self.selection_range
         start, end = selected if selected is not None else (self.buffer.caret, self.buffer.caret)
-        self.replace(start, end, self.copied_text, caret=start.after(self.copied_text))
+        self.replace(start, end, text, caret=start.after(text))
         return True
 
     def replace_source(self, text: str) -> None:

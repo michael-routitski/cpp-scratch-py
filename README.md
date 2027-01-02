@@ -54,7 +54,7 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Resize the shared pane boundaries | Shift + Alt + Arrow or Shift + Ctrl + Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
 | Format source | **Format** in the Source header |
-| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons |
+| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons; shared with the system clipboard when supported |
 | Build and run Source or focused Bit Calc | F5 |
 | Scroll Assembly, Output, or Tools | Arrows, Page Up / Page Down, Home / End |
 | Cycle Tools body and toolbar (Bit Calc: memory, expression, toolbar) | Tab |
@@ -77,7 +77,7 @@ Tools opens in Includes mode, which lists common C++17 and POSIX headers from `c
 
 Enter C++17 statements below Expression: (for example, `b = a; c = b; d = c; e = d; f = e; g = f; h = g; r = h;`). [Run] or F5 with Bit Calc focused compiles and runs the statements using the selected compiler and flags, then updates all nine registers together. Registers not referenced in the expression start that run at zero, so stale values clear automatically. A trailing semicolon is added for execution when omitted; trailing spaces and line breaks do not prevent detection. There is no separate result pane. Errors appear below the expression and preserve the memory values. The program must complete normally and emit the template's nine register lines without extra runtime output. Source, Assembly and Output are unaffected. The calculator uses the existing compilation and execution limits but skips assembly generation. Memory and expression are retained while switching tools, not across restarts; editing and tool switching are locked while running.
 
-Use [M] to maximize Tools for the full bit rows, or use arrows in memory focus for vertical/horizontal scrolling. Tab cycles memory, expression and toolbar; the expression supports normal text input, selection, clipboard and undo/redo. [Copy] after Expression: copies the full expression; [Copy All] copies all binary and decimal register values, a blank line, and the full expression, without the UI controls. On POSIX, the app tries `xclip`, then `wl-copy`, then the terminal's OSC 52 clipboard protocol. Mouse wheel scrolls the body. The calculator can be used while Source is mirrored.
+Use [M] to maximize Tools for the full bit rows, or use arrows in memory focus for vertical/horizontal scrolling. Tab cycles memory, expression and toolbar; the expression supports normal text input, selection, clipboard and undo/redo. [Copy] after Expression: copies the full expression; [Copy All] copies all binary and decimal register values, a blank line, and the full expression, without the UI controls. Source and Bit Calc use one shared clipboard. On POSIX, the app tries `xclip`, then `wl-copy`/`wl-paste`, then OSC 52 for copy. Paste reads from `xclip` or `wl-paste` when available and falls back to the in-app clipboard. Mouse wheel scrolls the body. The calculator can be used while Source is mirrored.
 
 Dimmed text at the top or bottom of a pane indicates that more lines are available in that direction. The color palette, keyboard reference, and shared defaults are in `config/settings.py`.
 

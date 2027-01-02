@@ -18,38 +18,36 @@ SOURCE_TEMPLATE = get_source_template()
 class EditorTests(unittest.TestCase):
     def test_copy_cut_and_paste_whole_lines(self):
         editor = Editor(SourceBuffer(["  first", "middle", "  \t ", "last"], Position(0, 4)))
-        editor.paste_line()
-        self.assertIsNone(editor.copied_line)
-        editor.copy_line()
-        self.assertEqual(editor.copied_line, "  first")
+        copied = editor.copy_line()
+        self.assertEqual(copied, "  first")
         self.assertFalse(editor.history.undo_stack)
 
         editor.buffer.caret = Position(1, 3)
-        editor.paste_line()
+        editor.paste_line(copied)
         self.assertEqual(editor.buffer.lines, ["  first", "middle", "  first", "  \t ", "last"])
         self.assertEqual(editor.buffer.caret, Position(2))
         editor.apply_history("undo")
         self.assertEqual(editor.buffer.caret, Position(1, 3))
 
         editor.buffer.caret = Position(2, 2)
-        editor.paste_line()
+        editor.paste_line(copied)
         self.assertEqual(editor.buffer.lines, ["  first", "middle", "  first", "last"])
         editor.buffer.caret = Position(3, 3)
-        editor.cut_line()
-        self.assertEqual((editor.copied_line, editor.buffer.lines), ("last", ["  first", "middle", "  first"]))
+        cut = editor.cut_line()
+        self.assertEqual((cut, editor.buffer.lines), ("last", ["  first", "middle", "  first"]))
         editor.apply_history("undo")
         self.assertEqual(editor.buffer.caret, Position(3, 3))
 
     def test_cut_first_line_and_copy_an_empty_line(self):
         editor = Editor(SourceBuffer(["", "last"]))
-        editor.cut_line()
-        self.assertEqual((editor.copied_line, editor.buffer.lines), ("", ["last"]))
-        editor.paste_line()
+        cut = editor.cut_line()
+        self.assertEqual((cut, editor.buffer.lines), ("", ["last"]))
+        editor.paste_line(cut)
         self.assertEqual(editor.buffer.lines, ["last", ""])
         editor.replace_source("only one line")
-        editor.cut_line()
-        self.assertEqual((editor.copied_line, editor.buffer.text), ("only one line", ""))
-        editor.paste_line()
+        cut = editor.cut_line()
+        self.assertEqual((cut, editor.buffer.text), ("only one line", ""))
+        editor.paste_line(cut)
         self.assertEqual(editor.buffer.text, "only one line")
 
     def test_new_source_reset_and_clear_are_undoable(self):
@@ -197,7 +195,7 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(Span(" 100 ", Style.GUTTER_INACTIVE), page.frame.rows[last_row])
         self.assertIn(Span("[Paste]", Style.HEADER_DISABLED_ACTIVE), page.frame.rows[0])
         self.assertFalse(any(hit.action == "paste" for hit in page.hits))
-        app.editor.copy_line()
+        app.clipboard.copy(app.editor.copy_line())
         self.assertTrue(any(hit.action == "paste" for hit in app.compose_screen().hits))
         click = Click(page.layout.source.row, 2)
         action = app.router.route(click, {}, page)
@@ -228,13 +226,13 @@ class ScreenTests(unittest.TestCase):
 
         app.router.focus = "directory"
         self.assertIsNone(app.router.route(Key("cut"), groups, page))
-        self.assertIsNone(app.editor.copied_line)
+        self.assertIsNone(app.clipboard.text)
 
         app.router.focus = "source"
         app.editor.buffer.caret = Position()
         app.editor.key(Key("shift_right"), page.layout.source.height)
         app.dispatch(app.router.route(Key("copy"), groups, page), page.layout, worker)
-        self.assertEqual(app.editor.copied_line, "f")
+        self.assertEqual(app.clipboard.text, "f")
         app.dispatch(app.router.route(Key("cut"), groups, page), page.layout, worker)
         self.assertEqual(app.editor.buffer.text, "irst\nsecond")
 

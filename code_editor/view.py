@@ -14,14 +14,14 @@ from application.viewport import fade_overflow
 from result_display.errors import SourceErrorLocation
 
 
-def source_controls(editor, can_run: bool, editable: bool = True) -> tuple[Control, ...]:
+def source_controls(editor, can_run: bool, editable: bool = True, can_paste: bool = False) -> tuple[Control, ...]:
     return (
         Control("run", "[Run]", can_run),
         Control("reset", "[Reset]", editable),
         Control("clear", "[Clear]", editable),
         Control("copy", "[Copy]", editable and editor.has_selection),
         Control("cut", "[Cut]", editable and editor.has_selection),
-        Control("paste", "[Paste]", editable and editor.copied_text is not None),
+        Control("paste", "[Paste]", editable and can_paste),
         Control("undo", "[Undo]", editable and bool(editor.history.undo_stack)),
         Control("redo", "[Redo]", editable and bool(editor.history.redo_stack)),
         Control("format", "[Format]", editable),

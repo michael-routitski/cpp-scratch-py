@@ -21,7 +21,7 @@
 ## Cross-capability acceptance
 
 - Discovery handles GCC/Clang aliases, missing drivers, unknown versions and probe timeouts; Clang is preferred and `-O0 -g` start selected. Flag changes are isolated per family, and the recorded command matches the actual primary argv.
-- Source controls and shortcuts perform undoable edits, formatting, selection, cut/copy/paste and includes insertion. Syntax styles, bracket matching and current-only compiler error highlighting survive clipping and scrolling.
+- Source controls and shortcuts perform undoable edits, formatting, selection, cut/copy/paste through the shared clipboard service, and includes insertion; Bit Calc copy buttons and expression shortcuts use the same service. Syntax styles, bracket matching and current-only compiler error highlighting survive clipping and scrolling.
 - All four main panes have consistent active/inactive headers and gutters. Source/Assembly start at row 0; Mirror/Export remain below Output/Tools. The Tools title, mode buttons, separator and mode actions share one header line. Resize controls move shared boundaries with minima; maximize hides other panes and restores unchanged sizing. Overflow preserves syntax colors and applies the two body/gutter tones.
 - Compiler output, assembly and status are published coherently. Successful, warning, build failure and runtime failure strips have correct labels; output/assembly scroll independently. Annotated instructions retain prior comments and exports contain the same annotated assembly. Function symbols are highlighted only at their first full-buffer declaration/definition.
 - Opening a `.cpp` overrides persisted source; plain input is an editable copy, mirror input is watched and read-only, and invalid input exits before curses. External saves queue a normal rerun; disconnected source is editable. No file with `--mirror` retains normal startup.
@@ -32,5 +32,6 @@
 - `test_bitcalc.py`: nine-register bit order/editing, aligned editable decimal fields and uint64 bounds, strict protocol and register ordering, unreferenced-register clearing and trimmed semicolon insertion, actual C++ execution, error preservation, tool switching, clipping and hit regions, expression editing and busy isolation.
 - `test_bitcalc_decimal.py`: live decimal-to-bit updates, maximum uint64, overflow rejection, Escape restoration, clicked-field keyboard focus, zero/one decimal color mapping, and invalid-value run blocking.
 - `test_bitcalc_clipboard.py`: expression-only and full-pane clipboard output, including the grouped binary and decimal values without UI controls.
-- `test_terminal_clipboard.py`: POSIX clipboard backend priority, command invocation, OSC 52 fallback, and failure tolerance.
+- `test_terminal_clipboard.py`: one-time clipboard backend discovery, cached xclip/Wayland priority, external reads, OSC 52 copy fallback, and failure tolerance.
+- `test_application_clipboard.py`: shared internal/system clipboard behavior across Source and Bit Calc.
 - `test_bitcalc_history.py`: run-only snapshot creation, eight-state cap, branch truncation, and Back/Forw button behavior.

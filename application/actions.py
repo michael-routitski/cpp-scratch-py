@@ -48,7 +48,9 @@ class ApplicationActions:
         elif name == "mirror_path":
             self.mirror.key(action.key)
         elif name == "bitcalc_expression":
-            self.tools.bitcalc.expression_key(action.key, layout.tools.height)
+            editor = self.tools.bitcalc.state.expression
+            if not self.handle_clipboard_action(editor, action.key.name):
+                self.tools.bitcalc.expression_key(action.key, layout.tools.height)
         elif name == "tools":
             if self.tools.mode == "bitcalc":
                 self.tools.bitcalc.scroll(action.key.name, layout.tools_text.width, layout.tools.height)
@@ -92,6 +94,25 @@ class ApplicationActions:
             self.export.place_caret(action.column)
         elif action.value == "mirror_path":
             self.mirror.place_caret(action.column)
+
+    def handle_clipboard_action(self, editor, action: str) -> bool:
+        if action == "copy":
+            text = editor.copy_selection()
+            if text is not None:
+                self.clipboard.copy(text)
+            return True
+        if action == "cut":
+            text = editor.cut_selection()
+            if text is not None:
+                self.clipboard.copy(text)
+            return True
+        if action == "paste":
+            text = self.clipboard.paste()
+            if text is not None:
+                editor.paste_selection(text)
+            return True
+        return False
+
     def activate(self, action: str, worker) -> None:
         if action.startswith("maximize_"):
             pane = action.removeprefix("maximize_")
@@ -103,9 +124,9 @@ class ApplicationActions:
         elif action == "bitcalc_run":
             self.start_bitcalc(worker)
         elif action == "bitcalc_copy_expression":
-            self.terminal.copy_to_clipboard(self.tools.bitcalc.state.expression.buffer.text)
+            self.clipboard.copy(self.tools.bitcalc.state.expression.buffer.text)
         elif action == "bitcalc_copy_all":
-            self.terminal.copy_to_clipboard(self.tools.bitcalc.state.copy_all_text())
+            self.clipboard.copy(self.tools.bitcalc.state.copy_all_text())
         elif action.startswith("bitcalc_decimal:"):
             self.tools.bitcalc.state.begin_decimal_edit(int(action.removeprefix("bitcalc_decimal:")))
         elif action == "bitcalc_history_back":
@@ -141,13 +162,13 @@ class ApplicationActions:
                 self.editor.clear()
         elif action == "copy":
             if not self.mirror.connected:
-                self.editor.copy_selection()
+                self.handle_clipboard_action(self.editor, action)
         elif action == "cut":
             if not self.mirror.connected:
-                self.editor.cut_selection()
+                self.handle_clipboard_action(self.editor, action)
         elif action == "paste":
             if not self.mirror.connected:
-                self.editor.paste_selection()
+                self.handle_clipboard_action(self.editor, action)
         elif action == "run":
             self.mirror_run_pending = False
             self.start_run(worker)

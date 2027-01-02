@@ -21,17 +21,14 @@ class SelectionEditingTests(unittest.TestCase):
 
         self.assertEqual(editor.selection_range, (Position(0, 2), Position(2, 2)))
         self.assertEqual(editor.buffer.text_between(*editor.selection_range), "pha\nbeta\nga")
-        self.assertTrue(editor.copy_selection())
-        self.assertEqual(editor.copied_text, "pha\nbeta\nga")
+        self.assertEqual(editor.copy_selection(), "pha\nbeta\nga")
 
     def test_paste_replaces_selection_and_cut_is_undoable(self):
         editor = Editor(SourceBuffer(["alpha", "beta", "gamma"]))
         editor.buffer.caret = Position(0, 2)
         editor.key(Key("shift_down"), 10)
         editor.key(Key("shift_down"), 10)
-        editor.copied_text = "X\nY"
-
-        self.assertTrue(editor.paste_selection())
+        self.assertTrue(editor.paste_selection("X\nY"))
         self.assertEqual(editor.buffer.text, "alX\nYmma")
         self.assertIsNone(editor.selection_range)
         editor.apply_history("undo")
@@ -39,9 +36,8 @@ class SelectionEditingTests(unittest.TestCase):
 
     def test_copy_and_cut_without_a_selection_do_nothing(self):
         editor = Editor(SourceBuffer(["alpha"]))
-        self.assertFalse(editor.copy_selection())
-        self.assertFalse(editor.cut_selection())
-        self.assertIsNone(editor.copied_text)
+        self.assertIsNone(editor.copy_selection())
+        self.assertIsNone(editor.cut_selection())
         controls = {control.action: control.enabled for control in source_controls(editor, True)}
         self.assertFalse(controls["copy"])
         self.assertFalse(controls["cut"])

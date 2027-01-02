@@ -11,6 +11,7 @@ from compiler.models import CompilerInventory, RunRequest, RunResult
 from compiler.options import CompilerSelection
 from compiler.run import run_source
 from application.control_rows import ControlRow
+from application.clipboard import Clipboard
 from export.view import ExportView
 from application.input_router import InputRouter
 from tools_display.view import ToolsView
@@ -27,6 +28,7 @@ from terminal_kernel.types import Key
 class Application(ApplicationActions):
     def __init__(self, terminal, files, processes, state_dir: Path | None = None):
         self.terminal = terminal
+        self.clipboard = Clipboard(terminal)
         self.files = files
         self.processes = processes
         self.cwd = files.current_directory(); self.application_path = str(Path(__file__).resolve().parents[1])
@@ -100,7 +102,9 @@ class Application(ApplicationActions):
         return {
             "compiler": compiler,
             "source_controls": ControlRow(
-                "Source ", source_controls(self.editor, can_run, editable=editable),
+                "Source ", source_controls(
+                    self.editor, can_run, editable=editable, can_paste=self.clipboard.can_paste,
+                ),
             ),
             "tools_controls": self.tools.controls(can_run),
             "mirror": self.mirror.header(self.router.focus in ("mirror", "mirror_path")),

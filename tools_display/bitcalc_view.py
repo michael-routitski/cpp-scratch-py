@@ -117,10 +117,7 @@ class BitCalcView:
         if self.state.running:
             return
         editor = self.state.expression
-        if key.name in ("cut", "copy", "paste"):
-            getattr(editor, f"{key.name}_selection")()
-        else:
-            editor.key(key, max(1, height))
+        editor.key(key, max(1, height))
         self.follow_caret = True
 
     def place_caret(self, row: int, column: int) -> None:

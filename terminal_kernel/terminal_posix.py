@@ -6,7 +6,7 @@ from collections import deque
 from contextlib import contextmanager
 
 from config.settings import APPEARANCES, ESCAPE_DELAY_MS, INPUT_POLL_MS, Style
-from terminal_kernel.clipboard_posix import copy_to_system_clipboard
+from terminal_kernel.clipboard_posix import PosixClipboard
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Click, Key, Wheel
 
@@ -159,6 +159,7 @@ class PosixTerminal:
     def __init__(self, window, styles):
         self.window = window
         self.styles = styles
+        self.clipboard = PosixClipboard()
         self._previous = None
         self._cursor_visible = None
         self._input = deque()
@@ -167,7 +168,14 @@ class PosixTerminal:
         return self.window.getmaxyx()
 
     def copy_to_clipboard(self, text: str) -> None:
-        copy_to_system_clipboard(text)
+        self.clipboard.copy(text)
+
+    @property
+    def can_paste_from_clipboard(self) -> bool:
+        return self.clipboard.can_paste
+
+    def paste_from_clipboard(self) -> str | None:
+        return self.clipboard.paste()
 
     def read_input(self) -> str | int | None:
         if self._input:

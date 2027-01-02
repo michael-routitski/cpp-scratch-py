@@ -2,7 +2,7 @@
 
 ## Overview
 
-`code_editor` owns the C++ source buffer, caret, undo/redo, linear selection and clipboard, formatting, include insertion, source highlighting and display-ready source rows. Terminal operations and physical layout belong to other capabilities.
+`code_editor` owns the C++ source buffer, caret, undo/redo, linear selection, formatting, include insertion, source highlighting and display-ready source rows. The application owns shared clipboard state and OS coordination. Terminal operations and physical layout belong to other capabilities.
 
 ## Editing and controls
 
@@ -10,7 +10,7 @@ The Source header provides `[Run] [Reset] [Clear] [Copy] [Cut] [Paste] [Undo] [R
 
 Maintain a linear selection with anchor and active caret. Shift+Left/Right extends by character; Shift+Up/Down extends to the corresponding adjacent-line column, selecting intervening lines in full and allowing partial endpoints. Do not implement rectangular, word, double-click or mouse-drag selection. A non-Shift navigation key collapses a selection to the appropriate endpoint before moving. Typing, Tab, Enter, Backspace and Delete replace/remove a selection as one edit. Tab inserts a literal tab.
 
-Copy/Cut operate only on a nonempty selection and share actions with Ctrl+Alt+C/X. Copy has no undo record; Cut removes the range, moves the caret to its start and is one undoable edit. Paste/Ctrl+Alt+V is disabled until text is copied or cut; it replaces a selection or inserts at the caret, clears the selection and positions the caret after inserted text. It is one undoable edit. Mirror mode disables editing and all source controls except Run, while retaining scrolling.
+Copy/Cut operate only on a nonempty selection and share actions with Ctrl+Alt+C/X. Copy and Cut return selected text to the application clipboard service. Copy has no undo record; Cut removes the range, moves the caret to its start and is one undoable edit. Paste/Ctrl+Alt+V obtains text from the shared clipboard service; it replaces a selection or inserts at the caret, clears the selection and positions the caret after inserted text. Enable Paste when internal clipboard text exists or a system clipboard reader was detected at startup. It is one undoable edit. Mirror mode disables editing and all source controls except Run, while retaining scrolling.
 
 ## Formatting and includes
 
@@ -28,7 +28,7 @@ On a failed build of the unchanged source, use the parsed `main.cpp:<line>:<colu
 
 - `buffer.py`: source lines, text ranges, caret and position operations.
 - `history.py`: undo/redo edits and caret restoration.
-- `editing.py`: editing actions, clipboard, selection and include insertion.
+- `editing.py`: editing actions, selection and include insertion.
 - `formatter.py`: dependency-free whitespace and brace indentation pass.
 - `includes.py`: recognize source directives and calculate insertion locations.
 - `highlight.py`: tokenize source and locate matching brackets and diagnostic ranges.

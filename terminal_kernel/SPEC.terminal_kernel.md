@@ -4,7 +4,7 @@
 
 `terminal_kernel` defines platform-neutral input events, styled spans and complete frames, and contains the POSIX curses adapter that translates input and presents frames. Curses details must not leak outside `terminal_posix.py`.
 
-The POSIX adapter also provides system clipboard publishing for text actions: use `xclip` when installed, then `wl-copy`, then OSC 52 through the active terminal. Keep process probing and invocation inside the POSIX clipboard helper; `terminal_posix.py` exposes the capability and the UI calls only that terminal interface. Clipboard failure must not disrupt the curses session.
+The POSIX clipboard helper discovers `xclip`, `wl-copy` and `wl-paste` once when the terminal adapter starts and caches their resolved paths. Prefer `xclip` for copy and paste, then the Wayland utilities, then OSC 52 for copy. Do not probe again during clipboard actions. Runtime failures may fall through to other cached candidates; clipboard failure must not disrupt the curses session. `terminal_posix.py` exposes read/write operations and the application uses only that terminal interface. OSC 52 is copy-only.
 
 ## Frame and text representation
 
