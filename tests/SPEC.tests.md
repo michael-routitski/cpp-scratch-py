@@ -29,6 +29,8 @@
 - Markdown and C++ export support directories, exact paths, spaces and relative paths. Markdown contains the full command/source/assembly/output snapshot and dynamically safe fences; failed writes and collisions do not replace an earlier file. No run produces explanatory empty sections.
 - A complete frame is staged before presentation, unchanged frames are skipped, ordinary edits avoid screen-clearing, and each presented frame uses at most one physical commit. Terminal state is restored on exit and startup failure.
 
-- `test_bitcalc.py`: nine-register bit order/editing, aligned decimal labels, strict protocol and register ordering, unreferenced-register clearing and trimmed semicolon insertion, actual C++ execution, error preservation, tool switching, clipping and hit regions, expression editing and busy isolation, and `[Copy]`/`[Copy All]` clipboard content.
+- `test_bitcalc.py`: nine-register bit order/editing, aligned editable decimal fields and uint64 bounds, strict protocol and register ordering, unreferenced-register clearing and trimmed semicolon insertion, actual C++ execution, error preservation, tool switching, clipping and hit regions, expression editing and busy isolation.
+- `test_bitcalc_decimal.py`: live decimal-to-bit updates, maximum uint64, overflow rejection, Escape restoration, clicked-field keyboard focus and invalid-value run blocking.
+- `test_bitcalc_clipboard.py`: expression-only and full-pane clipboard output, including the grouped binary and decimal values without UI controls.
 - `test_terminal_clipboard.py`: POSIX clipboard backend priority, command invocation, OSC 52 fallback, and failure tolerance.
 - `test_bitcalc_history.py`: run-only snapshot creation, eight-state cap, branch truncation, and Back/Forw button behavior.

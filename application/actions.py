@@ -9,7 +9,27 @@ from terminal_kernel.types import Key
 class ApplicationActions:
     def dispatch(self, action, layout, worker) -> None:
         name = action.name
-        if name == "footer_mode":
+        state = self.tools.bitcalc.state
+        if state.decimal_edit is not None and name not in (
+            "bitcalc_decimal", "bitcalc_decimal_finish", "bitcalc_decimal_cancel",
+        ):
+            if name == "activate" and action.value in ("bitcalc_run", "bitcalc_copy_all"):
+                if not state.finish_decimal_edit():
+                    self.router.set_focus("bitcalc_decimal")
+                    return
+            elif not state.finish_decimal_edit():
+                state.cancel_decimal_edit()
+        if name == "bitcalc_decimal":
+            state.decimal_key(action.key)
+            if action.key.name in ("enter", "escape") and state.decimal_edit is None:
+                self.router.set_focus("tools")
+        elif name == "bitcalc_decimal_finish":
+            if state.finish_decimal_edit():
+                self.router.set_focus(action.value)
+        elif name == "bitcalc_decimal_cancel":
+            state.cancel_decimal_edit()
+            self.router.set_focus("tools")
+        elif name == "footer_mode":
             self.footer_mode = "options" if action.value == self.footer_mode and action.value in ("help", "info") else action.value
         elif name == "restore_maximize":
             self.maximized_pane = None
@@ -86,6 +106,8 @@ class ApplicationActions:
             self.terminal.copy_to_clipboard(self.tools.bitcalc.state.expression.buffer.text)
         elif action == "bitcalc_copy_all":
             self.terminal.copy_to_clipboard(self.tools.bitcalc.state.copy_all_text())
+        elif action.startswith("bitcalc_decimal:"):
+            self.tools.bitcalc.state.begin_decimal_edit(int(action.removeprefix("bitcalc_decimal:")))
         elif action == "bitcalc_history_back":
             self.tools.bitcalc.state.history_back()
         elif action == "bitcalc_history_forward":

@@ -28,7 +28,9 @@ class BodyHit:
     action: str | None = None
 
 
-def register_row(index: int, bits: list[bool], editable: bool) -> tuple[Row, tuple[tuple[int, int, str], ...]]:
+def register_row(
+    index: int, bits: list[bool], editable: bool, decimal_edit=None,
+) -> tuple[Row, tuple[tuple[int, int, str], ...]]:
     """Generate identical bit formatting for every register and editable hit ranges."""
     spans = [Span(f"{BITCALC_REGISTERS[index]}: ", Style.CONTENT)]
     hits = []
@@ -52,7 +54,16 @@ def register_row(index: int, bits: list[bool], editable: bool) -> tuple[Row, tup
     else:
         spans.append(Span(" " * REGISTER_CONTROLS_WIDTH, Style.CONTENT))
         column += REGISTER_CONTROLS_WIDTH
-    spans.append(Span(f" (={register_value(bits)})", Style.CONTENT))
+    decimal_column = column
+    spans.append(Span(" dec:", Style.CONTENT))
+    column += len(" dec:")
+    decimal_text = decimal_edit.editor.buffer.text if decimal_edit is not None else str(register_value(bits))
+    decimal_style = Style.ERROR if decimal_edit is not None and decimal_edit.invalid else Style.CONTENT
+    if decimal_edit is not None and decimal_edit.editor.has_selection:
+        decimal_style = Style.SELECTION
+    spans.append(Span(decimal_text, decimal_style))
+    if editable:
+        hits.append((decimal_column, len(" dec:") + max(1, len(decimal_text)), f"bitcalc_decimal:{index}"))
     return tuple(spans), tuple(hits)
 
 
@@ -63,6 +74,7 @@ class BitCalcView:
         self.top = self.left = 0
         self.follow_caret = True
         self.was_expression_focused = False
+        self.was_decimal_focused = False
         self.last_height = 1
 
     @property
@@ -72,7 +84,14 @@ class BitCalcView:
     def clamp(self, width: int, height: int) -> None:
         longest = max(
             3 + BITCALC_WIDTH + 7 + REGISTER_CONTROLS_WIDTH +
-            max(len(f" (={register_value(register)})") for register in self.state.registers),
+            max(
+                len(" dec:") + len(
+                    self.state.decimal_edit.editor.buffer.text
+                    if self.state.decimal_edit is not None and self.state.decimal_edit.register_index == index
+                    else str(register_value(register))
+                )
+                for index, register in enumerate(self.state.registers)
+            ),
             *(cell_width(line) + 1 for line in self.state.expression.buffer.lines),
             *(cell_width(line) for line in self.state.diagnostics),
         )
@@ -119,10 +138,25 @@ class BitCalcView:
         self.left = 0
 
     def caret_position(self, width: int, height: int, expression_focused: bool) -> Cursor | None:
+        decimal_edit = self.state.decimal_edit
+        decimal_focused = self.was_decimal_focused
         editor = self.state.expression
         caret = editor.buffer.caret
         row = EXPRESSION_START + caret.row
         column = cell_width(editor.buffer.lines[caret.row][:caret.column])
+        if decimal_focused and decimal_edit is not None:
+            row = decimal_edit.register_index
+            column = (
+                3 + BITCALC_WIDTH + 7 + REGISTER_CONTROLS_WIDTH + len(" dec:")
+                + decimal_edit.editor.buffer.caret.column
+            )
+            if self.follow_caret:
+                self.top = max(0, min(self.top, row), row - height + 1)
+                self.left = max(0, min(self.left, column), column - width + 1)
+            self.clamp(width, height)
+            row, column = row - self.top, column - self.left
+            return Cursor(row, column) if 0 <= row < height and 0 <= column < width else None
+        self.was_decimal_focused = False
         if expression_focused and not self.was_expression_focused:
             self.follow_caret = True
         self.was_expression_focused = expression_focused
@@ -138,7 +172,9 @@ class BitCalcView:
     def row_at(self, index: int, matching) -> tuple[Row, tuple[tuple[int, int, str], ...]]:
         if index < len(BITCALC_REGISTERS):
             editable = index < len(BITCALC_REGISTERS) - 1 and not self.state.running
-            return register_row(index, self.state.registers[index], editable)
+            edit = self.state.decimal_edit
+            decimal_edit = edit if edit is not None and edit.register_index == index else None
+            return register_row(index, self.state.registers[index], editable, decimal_edit)
         if index == EXPRESSION_START - 1:
             return (
                 (Span("Expression:    ", Style.CONTENT), Span("[Copy]", Style.MENU_INACTIVE),
@@ -155,8 +191,11 @@ class BitCalcView:
             return (Span(self.state.diagnostics[diagnostic], Style.ERROR),), ()
         return (), ()
 
-    def render(self, width: int, height: int, expression_focused: bool):
+    def render(self, width: int, height: int, expression_focused: bool, decimal_focused: bool = False):
         self.last_height = height
+        if decimal_focused and not self.was_decimal_focused:
+            self.follow_caret = True
+        self.was_decimal_focused = decimal_focused
         cursor = self.caret_position(width, height, expression_focused)
         editor = self.state.expression
         matching = find_matching_bracket(editor.buffer.lines, editor.buffer.caret)
@@ -167,7 +206,8 @@ class BitCalcView:
             for column, length, action in controls:
                 start, end = max(0, column - self.left), min(width, column + length - self.left)
                 if start < end:
-                    hits.append(BodyHit(row, start, end - start, 1, "tools", action))
+                    group = "bitcalc_decimal" if action.startswith("bitcalc_decimal:") else "tools"
+                    hits.append(BodyHit(row, start, end - start, 1, group, action))
         first = max(0, EXPRESSION_START - self.top)
         last = min(height, EXPRESSION_START + len(editor.buffer.lines) - self.top)
         if first < last and not self.state.running:

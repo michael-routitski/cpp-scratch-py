@@ -13,6 +13,7 @@ FOCUS_NEIGHBORS = {
     "output": {"up": "source", "down": "mirror_path", "right": "tools"},
     "tools": {"up": "assembly", "down": "directory", "left": "output"},
     "bitcalc_expression": {"up": "assembly", "down": "directory", "left": "output"},
+    "bitcalc_decimal": {"up": "assembly", "down": "directory", "left": "output"},
     "tools_controls": {"up": "assembly", "down": "directory", "left": "output"},
     "save": {"down": "directory", "left": "mirror"},
     "directory": {"left": "mirror_path"},
@@ -49,6 +50,8 @@ class InputRouter:
         layout = screen.layout
         if isinstance(event, Key) and event.name == "quit":
             return Action("quit")
+        if isinstance(event, Key) and self.focus == "bitcalc_decimal" and event.name == "escape":
+            return Action("bitcalc_decimal_cancel")
         if isinstance(event, Key) and event.name in ("footer_help", "footer_options", "footer_info"):
             return Action("footer_mode", event.name.removeprefix("footer_"))
         if isinstance(event, Key) and event.name == "escape":
@@ -70,6 +73,10 @@ class InputRouter:
                 return None
             self.move_focus(event.name.removeprefix("focus_"), groups)
             return None
+        if self.focus == "bitcalc_decimal":
+            if event.name == "tab":
+                return Action("bitcalc_decimal_finish", value="tools_controls")
+            return Action("bitcalc_decimal", key=event)
         if self.focus == "bitcalc_expression" and event.name != "tab":
             return Action("bitcalc_expression", key=event)
         if event.name in LINE_CLIPBOARD_ACTIONS:
@@ -77,7 +84,10 @@ class InputRouter:
         if self.focus in ("tools", "tools_controls", "bitcalc_expression"):
             if event.name == "tab":
                 if self.calculator_focused(groups):
-                    cycle = {"tools_controls": "tools", "tools": "bitcalc_expression", "bitcalc_expression": "tools_controls"}
+                    cycle = {
+                        "tools_controls": "tools", "tools": "bitcalc_expression",
+                        "bitcalc_expression": "tools_controls",
+                    }
                     self.set_focus(cycle[self.focus])
                 else:
                     self.set_focus("tools_controls" if self.focus == "tools" else "tools")
@@ -93,7 +103,7 @@ class InputRouter:
         return Action(self.focus, key=event)
 
     def calculator_focused(self, groups) -> bool:
-        return self.focus in ("tools", "tools_controls", "bitcalc_expression") and any(
+        return self.focus in ("tools", "tools_controls", "bitcalc_expression", "bitcalc_decimal") and any(
             control.action == "bitcalc_reset" for control in groups.get("tools_controls", ())
         )
 
@@ -109,7 +119,7 @@ class InputRouter:
 
     def set_focus(self, group: str) -> None:
         self.focus = group
-        if group in ("output", "tools", "tools_controls", "bitcalc_expression"):
+        if group in ("output", "tools", "tools_controls", "bitcalc_expression", "bitcalc_decimal"):
             self.last_lower_pane = "output" if group == "output" else "tools"
 
     def control_key(self, key: Key, controls) -> Action | None:
@@ -130,7 +140,7 @@ class InputRouter:
         regular_hits = tuple(hit for hit in screen.hits if not hit.action or not hit.action.startswith("maximize_"))
         for hit in (*maximize_hits, *regular_hits):
             if hit.rect.contains(click.row, click.column):
-                pane_was_active = self.focus in ("tools", "tools_controls", "bitcalc_expression")
+                pane_was_active = self.focus in ("tools", "tools_controls", "bitcalc_expression", "bitcalc_decimal")
                 self.set_focus(hit.group)
                 if hit.action is not None:
                     self.selected[hit.group] = hit.action

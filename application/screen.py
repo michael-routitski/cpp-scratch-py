@@ -198,7 +198,10 @@ class FrameComposer:
             )
         else:
             view = tools.bitcalc
-            body, regions, caret = view.render(text.width, rect.height, router.focus == "bitcalc_expression")
+            body, regions, caret = view.render(
+                text.width, rect.height, router.focus == "bitcalc_expression",
+                router.focus == "bitcalc_decimal",
+            )
             top = view.top
             hits.extend(
                 HitRegion(Rect(text.row + hit.row, text.column + hit.column, hit.width, hit.height),

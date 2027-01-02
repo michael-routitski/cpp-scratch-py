@@ -15,7 +15,7 @@ SOURCE_ACTIVE_CONTROL_STYLES = {
 }
 PANE_GROUPS = {
     "source_controls": ("source", "source_controls"),
-    "tools_controls": ("tools", "tools_controls", "bitcalc_expression"),
+    "tools_controls": ("tools", "tools_controls", "bitcalc_expression", "bitcalc_decimal"),
     "save": ("save", "directory"),
     "mirror": ("mirror", "mirror_path"),
 }
