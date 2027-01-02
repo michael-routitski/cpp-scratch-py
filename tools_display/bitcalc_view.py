@@ -55,12 +55,15 @@ def register_row(
         spans.append(Span(" " * REGISTER_CONTROLS_WIDTH, Style.CONTENT))
         column += REGISTER_CONTROLS_WIDTH
     decimal_column = column
-    spans.append(Span(" dec:", Style.CONTENT))
+    spans.append(Span(" dec:", Style.MENU_INACTIVE))
     column += len(" dec:")
     decimal_text = decimal_edit.editor.buffer.text if decimal_edit is not None else str(register_value(bits))
-    decimal_style = Style.ERROR if decimal_edit is not None and decimal_edit.invalid else Style.CONTENT
-    if decimal_edit is not None and decimal_edit.editor.has_selection:
-        decimal_style = Style.SELECTION
+    has_value = register_value(bits) != 0
+    decimal_style = Style.ERROR if decimal_edit is not None and decimal_edit.invalid else (
+        Style.BIT_ONE if has_value else Style.BIT_ZERO
+    )
+    if decimal_edit is not None and decimal_edit.editor.has_selection and not decimal_edit.invalid:
+        decimal_style = Style.BIT_ONE_SELECTED if has_value else Style.BIT_ZERO_SELECTED
     spans.append(Span(decimal_text, decimal_style))
     if editable:
         hits.append((decimal_column, len(" dec:") + max(1, len(decimal_text)), f"bitcalc_decimal:{index}"))

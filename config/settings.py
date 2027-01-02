@@ -109,6 +109,8 @@ class Style(Enum):
     ERROR = auto()
     BIT_ZERO = auto()
     BIT_ONE = auto()
+    BIT_ZERO_SELECTED = auto()
+    BIT_ONE_SELECTED = auto()
     CONTENT = auto()
     COMMENT = auto()
     KEYWORD = auto()
@@ -200,6 +202,10 @@ APPEARANCES = {
     Style.ERROR: Appearance(Color.RED, bold=True),
     Style.BIT_ZERO: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
     Style.BIT_ONE: Appearance(Color.WHITE, bold=True),
+    Style.BIT_ZERO_SELECTED: Appearance(
+        Color.DISABLED_TEXT, Color.SELECTION_BACKGROUND, dim_fallback=True,
+    ),
+    Style.BIT_ONE_SELECTED: Appearance(Color.WHITE, Color.SELECTION_BACKGROUND, bold=True),
     Style.CONTENT: Appearance(Color.CONTENT),
     Style.COMMENT: Appearance(Color.DISABLED_TEXT, dim_fallback=True),
     Style.KEYWORD: Appearance(Color.YELLOW, bold=True, dim_fallback=True),

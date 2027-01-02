@@ -4,11 +4,32 @@ import unittest
 from unittest.mock import Mock
 
 from application.app import Application
+from config.settings import Style
 from terminal_kernel.types import Click, Key
 from tools_display.bitcalc import BitCalcState, register_value
+from tools_display.bitcalc_view import register_row
 
 
 class DecimalRegisterStateTests(unittest.TestCase):
+    def test_decimal_label_is_dim_and_value_uses_bit_tones(self):
+        state = BitCalcState()
+        state.begin_decimal_edit(4)
+        row, _ = register_row(4, state.registers[4], True, state.decimal_edit)
+        spans = {span.text: span.style for span in row}
+        self.assertEqual(spans[" dec:"], Style.MENU_INACTIVE)
+        self.assertEqual(spans["0"], Style.BIT_ZERO_SELECTED)
+
+        state.decimal_key(Key("text", "5"))
+        row, _ = register_row(4, state.registers[4], True, state.decimal_edit)
+        decimal_span = next(span for span in row if span.text == "5")
+        self.assertEqual(decimal_span.style, Style.BIT_ONE)
+
+        state.finish_decimal_edit()
+        state.begin_decimal_edit(4)
+        row, _ = register_row(4, state.registers[4], True, state.decimal_edit)
+        decimal_span = next(span for span in row if span.text == "5")
+        self.assertEqual(decimal_span.style, Style.BIT_ONE_SELECTED)
+
     def test_valid_edits_update_bits_and_accept_unsigned_max(self):
         state = BitCalcState()
         self.assertTrue(state.begin_decimal_edit(4))

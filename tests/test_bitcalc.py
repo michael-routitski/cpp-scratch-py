@@ -103,7 +103,7 @@ c = d;""")
             text, "a: " + "00000000 " * 7 +
             "00000001 [X] [<<] [>>] [<<8] [>>8] [|0x7F] dec:1"
         )
-        self.assertEqual([span.style for span in row if span.style == Style.BIT_ONE], [Style.BIT_ONE])
+        self.assertEqual([span.style for span in row if span.style == Style.BIT_ONE], [Style.BIT_ONE] * 2)
         self.assertEqual(len([span for span in row if span.style == Style.BIT_ZERO]), 63)
         self.assertEqual(len(hits), 71)
         button_styles = [span.style for span in row if span.text.startswith("[")]
