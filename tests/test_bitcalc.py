@@ -13,7 +13,7 @@ from compiler.models import CompilerDriver, CompilerInventory, CompilerOptions, 
 from compiler.process_posix import PosixProcesses, ProcessResult
 from file_kernel.file_posix import PosixFiles
 from terminal_kernel.types import Click, Key, Style, Wheel
-from tools_display.bitcalc import BitCalcResult, BitCalcState, parse_registers
+from tools_display.bitcalc import BitCalcResult, BitCalcState, parse_registers, terminated_expression
 from tools_display.bitcalc_view import BitCalcView, register_row
 
 def binary_rows(values):
@@ -66,6 +66,11 @@ c = d;""")
         source = state.source()
         self.assertIn("uint64_t r = 0b" + "1" + "0" * 63 + "ULL;", source)
         self.assertIn("uint64_t d = 0b" + "0" * 63 + "0ULL;", source)
+
+    def test_expression_terminator_ignores_trailing_spaces_and_linebreaks(self):
+        self.assertEqual(terminated_expression("  b = a   \n  "), "b = a;")
+        self.assertEqual(terminated_expression("b = a;  \n\n"), "b = a;")
+        self.assertEqual(terminated_expression("  \n "), "")
 
     def test_exact_protocol_validation_and_atomic_failure(self):
         data = binary_rows([1, 2, 3, 4, 5])
@@ -122,13 +127,17 @@ class CalculatorCompilerTests(unittest.TestCase):
         state.expression.replace_source("r <<= 63; a = r;")
         state.publish(execute())
         self.assertEqual(values(state), [0, 0, 0, 0, 0], state.diagnostics)
+        state.edit_register(0, "bit:0")
+        state.expression.replace_source("b = a  \n\n  ")
+        state.publish(execute())
+        self.assertEqual(values(state), [1 << 63, 1 << 63, 0, 0, 0], state.diagnostics)
         for code in ("invalid C++", "return 7;", "return 0;", 'std::cout << "unexpected";'):
             state.expression.replace_source(code)
             result = execute()
             self.assertIsNone(result.registers)
             self.assertTrue(result.diagnostics)
             state.publish(result)
-            self.assertEqual(values(state), [0, 0, 0, 0, 0])
+            self.assertEqual(values(state), [1 << 63, 1 << 63, 0, 0, 0])
 
     def test_build_warnings_do_not_contaminate_protocol_and_no_assembly(self):
         processes = Mock()

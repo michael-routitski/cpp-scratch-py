@@ -94,7 +94,7 @@ class BitCalcState:
                 register[bit] = not register[bit]
 
     def source(self) -> str:
-        expression = self.expression.buffer.text
+        expression = terminated_expression(self.expression.buffer.text)
         referenced = referenced_registers(expression)
         replacements = {
             name: "".join("1" if bit else "0" for bit in register)
@@ -119,6 +119,14 @@ class BitCalcState:
                 self.history_index = len(self.history) - 1
         self.diagnostics = result.diagnostics
         self.running = False
+
+
+def terminated_expression(expression: str) -> str:
+    """Trim surrounding whitespace and ensure nonempty code ends in a semicolon."""
+    trimmed = expression.strip()
+    if trimmed and not trimmed.endswith(";"):
+        return trimmed + ";"
+    return trimmed
 
 
 def referenced_registers(expression: str) -> set[str]:
