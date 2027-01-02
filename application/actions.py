@@ -44,9 +44,9 @@ class ApplicationActions:
             self.composer.editor_view.resume_caret_tracking()
             self.editor.key(action.key, layout.source.height, editable=not self.mirror.connected)
         elif name == "directory":
-            self.export.key(action.key)
+            self.handle_path_key(self.export, action.key)
         elif name == "mirror_path":
-            self.mirror.key(action.key)
+            self.handle_path_key(self.mirror, action.key)
         elif name == "bitcalc_expression":
             editor = self.tools.bitcalc.state.expression
             if not self.handle_clipboard_action(editor, action.key.name):
@@ -112,6 +112,14 @@ class ApplicationActions:
                 editor.paste_selection(text)
             return True
         return False
+
+    def handle_path_key(self, view, key: Key) -> None:
+        if key.name == "paste":
+            text = self.clipboard.paste()
+            if text is not None:
+                view.key(Key("paste_text", text))
+            return
+        view.key(key)
 
     def activate(self, action: str, worker) -> None:
         if action.startswith("maximize_"):

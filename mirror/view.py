@@ -36,7 +36,7 @@ class MirrorView:
             self.replace(self.column - 1, self.column, "")
         elif key.name == "delete":
             self.replace(self.column, self.column + 1, "")
-        elif key.name == "text":
+        elif key.name in ("text", "paste_text"):
             self.replace(self.column, self.column, key.text)
 
     def replace(self, start: int, stop: int, text: str) -> None:

@@ -55,6 +55,25 @@ class ApplicationClipboardTests(unittest.TestCase):
         self.assertIn("saved text", self.app.editor.buffer.text)
         self.assertEqual(self.app.clipboard.text, "saved text")
 
+    def test_path_fields_accept_terminal_native_multiline_paste(self):
+        export_path = "/tmp/output file.md"
+        mirror_path = "/tmp/source file.cpp"
+
+        self.app.dispatch(Action("directory", key=Key("paste_text", export_path)), None, Mock())
+        self.app.dispatch(Action("mirror_path", key=Key("paste_text", mirror_path)), None, Mock())
+
+        self.assertEqual(self.app.export.directory, export_path)
+        self.assertEqual(self.app.mirror.path, mirror_path)
+
+    def test_path_fields_accept_shared_clipboard_paste_shortcut(self):
+        self.terminal.paste_from_clipboard.return_value = "/tmp/copied path"
+
+        self.app.dispatch(Action("directory", key=Key("paste")), None, Mock())
+        self.app.dispatch(Action("mirror_path", key=Key("paste")), None, Mock())
+
+        self.assertEqual(self.app.export.directory, "/tmp/copied path")
+        self.assertEqual(self.app.mirror.path, "/tmp/copied path")
+
 
 if __name__ == "__main__":
     unittest.main()

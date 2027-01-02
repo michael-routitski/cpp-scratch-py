@@ -6,7 +6,7 @@
 
 ## Controls and destination
 
-Show `Export [Complete - md] [Source - cpp]` and an editable path with the fixed ` > ` gutter, using the pane's active/inactive appearance. Accept spaces and expand a leading `~`; resolve relative paths from the startup working directory. Classify the trimmed input ending in `.md` or `.cpp` as the exact destination; otherwise require an existing directory and generate `cpp-scratch_{yyMMdd-hhmmss}.md` or `.cpp` with local 24-hour time. An exact filename is used as supplied. Report blank input, missing parent, invalid paths, collisions and write failures in the header; preserve the field and focus. Show `Saved <filename>` on success, with feedback dismissed by the next keypress.
+Show `Export [Complete - md] [Source - cpp]` and an editable path with the fixed ` > ` gutter, using the pane's active/inactive appearance. Accept typed text, bracketed terminal paste and the shared clipboard paste shortcut at the caret, including paths copied externally. Accept spaces and expand a leading `~`; resolve relative paths from the startup working directory. Classify the trimmed input ending in `.md` or `.cpp` as the exact destination; otherwise require an existing directory and generate `cpp-scratch_{yyMMdd-hhmmss}.md` or `.cpp` with local 24-hour time. An exact filename is used as supplied. Report blank input, missing parent, invalid paths, collisions and write failures in the header; preserve the field and focus. Show `Saved <filename>` on success, with feedback dismissed by the next keypress.
 
 ## Snapshot and format
 

@@ -54,7 +54,7 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Resize the shared pane boundaries | Shift + Alt + Arrow or Shift + Ctrl + Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
 | Format source | **Format** in the Source header |
-| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons; shared with the system clipboard when supported. Terminal-native bracketed paste inserts a complete multiline block in the focused editor as one edit. |
+| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons; shared with the system clipboard when supported. Terminal-native bracketed paste inserts a complete block in the focused editable field, including Mirror and Export paths. |
 | Build and run Source or focused Bit Calc | F5 |
 | Scroll Assembly, Output, or Tools | Arrows, Page Up / Page Down, Home / End |
 | Cycle Tools body and toolbar (Bit Calc: memory, expression, toolbar) | Tab |
@@ -91,4 +91,4 @@ Dimmed text at the top or bottom of a pane indicates that more lines are availab
 
 The scratchpad compiles with C++17, generates assembly with the same options, then runs the executable with EOF on stdin. It uses a two-second timeout per version probe, 15 seconds per compiler stage, and five seconds for execution. The run command is displayed with its original temporary paths, which are cleaned up after the run.
 
-Enter a directory or exact `.md`/`.cpp` path in the Export field. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. **Complete - md** creates `cpp-scratch_yyMMdd-hhmmss.md` in a directory (or writes the exact `.md` path); **Source - cpp** creates `cpp-scratch_yyMMdd-hhmmss.cpp` in a directory (or writes the exact `.cpp` path). Markdown contains the full command, current editor text, assembly, and output or errors; CPP contains only the Source buffer. Saving within the same second to the same directory preserves the earlier file.
+Enter or paste a directory or exact `.md`/`.cpp` path in the Export field. The Mirror field also accepts pasted external paths. Paths can contain spaces and may be absolute, relative to the launch directory, or start with `~/`. **Complete - md** creates `cpp-scratch_yyMMdd-hhmmss.md` in a directory (or writes the exact `.md` path); **Source - cpp** creates `cpp-scratch_yyMMdd-hhmmss.cpp` in a directory (or writes the exact `.cpp` path). Markdown contains the full command, current editor text, assembly, and output or errors; CPP contains only the Source buffer. Saving within the same second to the same directory preserves the earlier file.
