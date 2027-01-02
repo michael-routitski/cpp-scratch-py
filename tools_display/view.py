@@ -28,6 +28,10 @@ class ToolsView:
         )
         if self.mode == "includes":
             return ControlRow("", (*modes, *self.includes.filters().controls))
-        return ControlRow("", (*modes, Control("bitcalc_reset", "[Reset Vars]", not running),
+        state = self.bitcalc.state
+        return ControlRow("", (*modes,
+                               Control("bitcalc_history_back", "[Var Hist Back]", state.can_history_back),
+                               Control("bitcalc_history_forward", "[Var Hist Forw]", state.can_history_forward),
+                               Control("bitcalc_reset", "[Reset Vars]", not running),
                                Control("bitcalc_run", "[Run]", can_run and not running)),
                           fixed_text=" Running..." if running else "")

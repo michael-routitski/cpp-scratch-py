@@ -82,6 +82,10 @@ class ApplicationActions:
             self.tools.switch(action.removeprefix("tool:"))
         elif action == "bitcalc_run":
             self.start_bitcalc(worker)
+        elif action == "bitcalc_history_back":
+            self.tools.bitcalc.state.history_back()
+        elif action == "bitcalc_history_forward":
+            self.tools.bitcalc.state.history_forward()
         elif action == "bitcalc_reset":
             self.tools.bitcalc.state.reset()
         elif action.startswith("bitcalc_reg:"):

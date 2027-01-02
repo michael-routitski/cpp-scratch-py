@@ -36,11 +36,36 @@ def zero_registers() -> list[list[bool]]:
 
 
 class BitCalcState:
+    HISTORY_LIMIT = 8
+
     def __init__(self):
         self.registers = zero_registers()
+        self.history = [self.snapshot()]
+        self.history_index = 0
         self.expression = Editor()
         self.running = False
         self.diagnostics: tuple[str, ...] = ()
+
+    def snapshot(self) -> Registers:
+        return tuple(tuple(register) for register in self.registers)
+
+    @property
+    def can_history_back(self) -> bool:
+        return self.history_index > 0 and not self.running
+
+    @property
+    def can_history_forward(self) -> bool:
+        return self.history_index + 1 < len(self.history) and not self.running
+
+    def history_back(self) -> None:
+        if self.can_history_back:
+            self.history_index -= 1
+            self.registers = [list(register) for register in self.history[self.history_index]]
+
+    def history_forward(self) -> None:
+        if self.can_history_forward:
+            self.history_index += 1
+            self.registers = [list(register) for register in self.history[self.history_index]]
 
     def reset(self) -> None:
         if not self.running:
@@ -82,6 +107,16 @@ class BitCalcState:
     def publish(self, result: BitCalcResult) -> None:
         if result.registers is not None:
             self.registers = [list(register) for register in result.registers]
+            current = tuple(tuple(register) for register in self.registers)
+            latest = self.history[-1]
+            if current != latest:
+                del self.history[self.history_index + 1:]
+                self.history.append(current)
+                if len(self.history) > self.HISTORY_LIMIT:
+                    self.history.pop(0)
+                self.history_index = len(self.history) - 1
+            else:
+                self.history_index = len(self.history) - 1
         self.diagnostics = result.diagnostics
         self.running = False
 

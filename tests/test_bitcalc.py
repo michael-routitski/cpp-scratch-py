@@ -16,14 +16,11 @@ from terminal_kernel.types import Click, Key, Style, Wheel
 from tools_display.bitcalc import BitCalcResult, BitCalcState, parse_registers
 from tools_display.bitcalc_view import BitCalcView, register_row
 
-
 def binary_rows(values):
     return "".join(f"{name}:{value:064b}\n" for name, value in zip("abcdr", values)).encode()
 
-
 def values(state):
     return [int("".join(str(int(bit)) for bit in row), 2) for row in state.registers]
-
 
 class MemoryTests(unittest.TestCase):
     def test_bit_order_shifts_clear_readonly_and_reset(self):
@@ -104,7 +101,6 @@ c = d;""")
         self.assertTrue(all(0 <= hit.column < 20 and hit.column + hit.width <= 20 for hit in clipped))
         self.assertTrue(all(sum(len(span.text) for span in row) == 20 for row in rows))
 
-
 class CalculatorCompilerTests(unittest.TestCase):
     def test_real_compiler_copies_values_and_preserves_r_across_runs(self):
         driver = which("g++") or which("clang++")
@@ -145,7 +141,6 @@ class CalculatorCompilerTests(unittest.TestCase):
         self.assertEqual(result.registers, parse_registers(binary_rows([1, 2, 3, 4, 5])))
         self.assertEqual(processes.execute.call_count, 2)
         self.assertNotIn("-S", processes.execute.call_args_list[0].args[0])
-
 
 class ToolsIntegrationTests(unittest.TestCase):
     def setUp(self):
@@ -255,7 +250,6 @@ class ToolsIntegrationTests(unittest.TestCase):
         self.event(Key("tab"))
         page = self.app.compose_screen()
         self.assertIsNotNone(page.frame.cursor)
-
 
 if __name__ == "__main__":
     unittest.main()
