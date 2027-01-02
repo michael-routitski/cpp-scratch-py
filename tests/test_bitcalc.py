@@ -211,6 +211,18 @@ class ToolsIntegrationTests(unittest.TestCase):
         self.assertEqual(self.state.expression.buffer.text, "r = a;\nb = r;")
         self.assertIsNone(self.app.compose_screen().frame.cursor)
 
+    def test_expression_copy_button_sends_full_text_to_terminal(self):
+        self.select_calculator()
+        self.state.expression.replace_source("a = b;\n r = a;")
+
+        page = self.app.compose_screen()
+        hit = next(hit for hit in page.hits if hit.action == "bitcalc_copy_expression")
+        rendered = "".join(span.text for span in self.app.tools.bitcalc.row_at(5, None)[0])
+        self.assertIn("Expression:    [Copy]", rendered)
+        self.event(Click(hit.rect.row, hit.rect.column))
+
+        self.app.terminal.copy_to_clipboard.assert_called_once_with("a = b;\n r = a;")
+
     def test_f5_lock_publication_and_source_isolation(self):
         self.select_calculator()
         self.app.publish_result(RunResult("old", "command", True, "Execution", ("asm",), ("out",)))

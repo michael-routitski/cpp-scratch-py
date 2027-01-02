@@ -6,6 +6,7 @@ from collections import deque
 from contextlib import contextmanager
 
 from config.settings import APPEARANCES, ESCAPE_DELAY_MS, INPUT_POLL_MS, Style
+from terminal_kernel.clipboard_posix import copy_to_system_clipboard
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Click, Key, Wheel
 
@@ -164,6 +165,9 @@ class PosixTerminal:
 
     def size(self) -> tuple[int, int]:
         return self.window.getmaxyx()
+
+    def copy_to_clipboard(self, text: str) -> None:
+        copy_to_system_clipboard(text)
 
     def read_input(self) -> str | int | None:
         if self._input:

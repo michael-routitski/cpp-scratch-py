@@ -134,7 +134,10 @@ class BitCalcView:
             editable = index < len(BITCALC_REGISTERS) - 1 and not self.state.running
             return register_row(index, self.state.registers[index], editable)
         if index == EXPRESSION_START - 1:
-            return (Span("Expression:", Style.CONTENT),), ()
+            return (
+                (Span("Expression:    ", Style.CONTENT), Span("[Copy]", Style.MENU_INACTIVE)),
+                ((15, 6, "bitcalc_copy_expression"),) if not self.state.running else (),
+            )
         editor = self.state.expression
         line = index - EXPRESSION_START
         if line < len(editor.buffer.lines):

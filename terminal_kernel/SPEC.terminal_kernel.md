@@ -4,6 +4,8 @@
 
 `terminal_kernel` defines platform-neutral input events, styled spans and complete frames, and contains the POSIX curses adapter that translates input and presents frames. Curses details must not leak outside `terminal_posix.py`.
 
+The POSIX adapter also provides system clipboard publishing for text actions: use `xclip` when installed, then `wl-copy`, then OSC 52 through the active terminal. Keep process probing and invocation inside the POSIX clipboard helper; `terminal_posix.py` exposes the capability and the UI calls only that terminal interface. Clipboard failure must not disrupt the curses session.
+
 ## Frame and text representation
 
 `types.py` defines semantic styles, spans with independent overflow tone metadata, control/event types, cursor and `TerminalFrame`. `text.py` expands tabs, represents non-ASCII text as printable ASCII escapes, measures cells and clips/pads spans without losing style or overflow tone. Never modify underlying source, result or export data while preparing display cells.
