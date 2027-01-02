@@ -35,6 +35,16 @@ def zero_registers() -> list[list[bool]]:
     return [[False] * BITCALC_WIDTH for _ in BITCALC_REGISTERS]
 
 
+def register_value(register: Register | list[bool]) -> int:
+    return int("".join("1" if bit else "0" for bit in register), 2)
+
+
+def format_register_line(name: str, register: Register | list[bool]) -> str:
+    bits = "".join("1" if bit else "0" for bit in register)
+    grouped = "'".join(bits[start:start + 8] for start in range(0, BITCALC_WIDTH, 8))
+    return f"{name}: 0b{grouped} (={register_value(register)})"
+
+
 class BitCalcState:
     HISTORY_LIMIT = 8
 
@@ -48,6 +58,13 @@ class BitCalcState:
 
     def snapshot(self) -> Registers:
         return tuple(tuple(register) for register in self.registers)
+
+    def copy_all_text(self) -> str:
+        variables = (
+            format_register_line(name, register)
+            for name, register in zip(BITCALC_REGISTERS, self.registers)
+        )
+        return "\n".join(variables) + "\n\n" + self.expression.buffer.text
 
     @property
     def can_history_back(self) -> bool:

@@ -84,6 +84,8 @@ class ApplicationActions:
             self.start_bitcalc(worker)
         elif action == "bitcalc_copy_expression":
             self.terminal.copy_to_clipboard(self.tools.bitcalc.state.expression.buffer.text)
+        elif action == "bitcalc_copy_all":
+            self.terminal.copy_to_clipboard(self.tools.bitcalc.state.copy_all_text())
         elif action == "bitcalc_history_back":
             self.tools.bitcalc.state.history_back()
         elif action == "bitcalc_history_forward":

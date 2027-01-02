@@ -101,14 +101,17 @@ c = d;""")
         text = "".join(span.text for span in row)
         self.assertEqual(
             text, "a: " + "00000000 " * 7 +
-            "00000001 [X] [<<] [>>] [<<8] [>>8] [|0x7F]"
+            "00000001 [X] [<<] [>>] [<<8] [>>8] [|0x7F] (=1)"
         )
         self.assertEqual([span.style for span in row if span.text == "1"], [Style.BIT_ONE])
         self.assertEqual(len([span for span in row if span.style == Style.BIT_ZERO]), 63)
         self.assertEqual(len(hits), 70)
         button_styles = [span.style for span in row if span.text.startswith("[")]
         self.assertEqual(button_styles, [Style.MENU_INACTIVE] * 6)
-        self.assertEqual(register_row(4, state.registers[4], False)[1], ())
+        _, read_only_hits = register_row(8, state.registers[8], False)
+        self.assertEqual(read_only_hits, ())
+        r_text = "".join(span.text for span in register_row(8, state.registers[8], False)[0])
+        self.assertEqual(text.index(" (=1)"), r_text.index(" (=0)"))
         view = BitCalcView()
         view.left = 67
         rows, clipped, _ = view.render(20, 8, False)
@@ -228,14 +231,25 @@ class ToolsIntegrationTests(unittest.TestCase):
     def test_expression_copy_button_sends_full_text_to_terminal(self):
         self.select_calculator()
         self.state.expression.replace_source("a = b;\n r = a;")
+        self.state.registers[0][-2:] = [True, True]
 
         page = self.app.compose_screen()
-        hit = next(hit for hit in page.hits if hit.action == "bitcalc_copy_expression")
+        hits = {hit.action: hit for hit in page.hits if hit.action in (
+            "bitcalc_copy_expression", "bitcalc_copy_all",
+        )}
         rendered = "".join(span.text for span in self.app.tools.bitcalc.row_at(len(BITCALC_REGISTERS), None)[0])
-        self.assertIn("Expression:    [Copy]", rendered)
-        self.event(Click(hit.rect.row, hit.rect.column))
+        self.assertIn("Expression:    [Copy] [Copy All]", rendered)
+        for action in ("bitcalc_copy_expression", "bitcalc_copy_all"):
+            hit = hits[action]
+            self.event(Click(hit.rect.row, hit.rect.column))
 
-        self.app.terminal.copy_to_clipboard.assert_called_once_with("a = b;\n r = a;")
+        self.assertEqual(self.app.terminal.copy_to_clipboard.call_args_list[0].args[0], "a = b;\n r = a;")
+        copied = self.app.terminal.copy_to_clipboard.call_args_list[1].args[0]
+        self.assertIn("a: 0b00000000'00000000'00000000'00000000'00000000'00000000'00000000'00000011 (=3)", copied)
+        self.assertIn("\n\na = b;", copied)
+        self.assertNotIn("[X]", copied)
+        self.assertNotIn("Expression:", copied)
+        self.assertEqual(copied, self.state.copy_all_text())
 
     def test_f5_lock_publication_and_source_isolation(self):
         self.select_calculator()

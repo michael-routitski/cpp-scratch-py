@@ -8,13 +8,14 @@ from code_editor.view import EditorView
 from config.settings import BITCALC_REGISTERS, BITCALC_WIDTH
 from terminal_kernel.text import cell_width, fit_row
 from terminal_kernel.types import Cursor, Row, Span, Style
-from tools_display.bitcalc import BitCalcResult, BitCalcState
+from tools_display.bitcalc import BitCalcResult, BitCalcState, register_value
 
 EXPRESSION_START = len(BITCALC_REGISTERS) + 1
 REGISTER_CONTROLS = (
     ("clear", "[X]"), ("left", "[<<]"), ("right", "[>>]"),
     ("left8", "[<<8]"), ("right8", "[>>8]"), ("or7f", "[|0x7F]"),
 )
+REGISTER_CONTROLS_WIDTH = sum(len(label) + 1 for _, label in REGISTER_CONTROLS)
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,10 @@ def register_row(index: int, bits: list[bool], editable: bool) -> tuple[Row, tup
             if editable:
                 hits.append((column, len(label), f"bitcalc_reg:{index}:{operation}"))
             column += len(label)
+    else:
+        spans.append(Span(" " * REGISTER_CONTROLS_WIDTH, Style.CONTENT))
+        column += REGISTER_CONTROLS_WIDTH
+    spans.append(Span(f" (={register_value(bits)})", Style.CONTENT))
     return tuple(spans), tuple(hits)
 
 
@@ -66,7 +71,8 @@ class BitCalcView:
 
     def clamp(self, width: int, height: int) -> None:
         longest = max(
-            3 + BITCALC_WIDTH + 7 + sum(len(label) + 1 for _, label in REGISTER_CONTROLS),
+            3 + BITCALC_WIDTH + 7 + REGISTER_CONTROLS_WIDTH +
+            max(len(f" (={register_value(register)})") for register in self.state.registers),
             *(cell_width(line) + 1 for line in self.state.expression.buffer.lines),
             *(cell_width(line) for line in self.state.diagnostics),
         )
@@ -135,8 +141,10 @@ class BitCalcView:
             return register_row(index, self.state.registers[index], editable)
         if index == EXPRESSION_START - 1:
             return (
-                (Span("Expression:    ", Style.CONTENT), Span("[Copy]", Style.MENU_INACTIVE)),
-                ((15, 6, "bitcalc_copy_expression"),) if not self.state.running else (),
+                (Span("Expression:    ", Style.CONTENT), Span("[Copy]", Style.MENU_INACTIVE),
+                 Span(" ", Style.CONTENT), Span("[Copy All]", Style.MENU_INACTIVE)),
+                ((15, 6, "bitcalc_copy_expression"), (22, 10, "bitcalc_copy_all"))
+                if not self.state.running else (),
             )
         editor = self.state.expression
         line = index - EXPRESSION_START
