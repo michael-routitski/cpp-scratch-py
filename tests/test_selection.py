@@ -43,6 +43,18 @@ class SelectionEditingTests(unittest.TestCase):
         self.assertFalse(controls["cut"])
         self.assertFalse(controls["paste"])
 
+    def test_multiline_paste_text_is_one_complete_undoable_edit(self):
+        editor = Editor(SourceBuffer(["before after"]))
+        editor.buffer.caret = Position(0, 7)
+        pasted = "using MaskT = uint64_t;\nconst uint8_t out_dec = 1;\nreturn out_dec;"
+
+        editor.key(Key("paste_text", pasted), 10)
+
+        self.assertEqual(editor.buffer.text, "before using MaskT = uint64_t;\nconst uint8_t out_dec = 1;\nreturn out_dec;after")
+        self.assertEqual(len(editor.history.undo_stack), 1)
+        editor.apply_history("undo")
+        self.assertEqual(editor.buffer.text, "before after")
+
 
 class SelectionPresentationTests(unittest.TestCase):
     def test_selected_source_text_uses_selection_style(self):

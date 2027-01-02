@@ -1,11 +1,14 @@
 """Translate POSIX terminal input and commit each complete frame through curses."""
 
 import curses
-import re
 from collections import deque
 from contextlib import contextmanager
 
 from config.settings import APPEARANCES, ESCAPE_DELAY_MS, INPUT_POLL_MS, Style
+from terminal_kernel.terminal_input import (
+    decode_modified_arrow, is_modified_arrow_prefix, read_bracketed_paste,
+    set_bracketed_paste,
+)
 from terminal_kernel.clipboard_posix import PosixClipboard
 from terminal_kernel.text import fit_row
 from terminal_kernel.types import Click, Key, Wheel
@@ -54,14 +57,6 @@ CONTROL_KEYS = {
     "\t": "tab", "\r": "enter", "\n": "enter", "\x08": "backspace",
     "\x7f": "backspace", "\x1a": "undo", "\x19": "redo", "\x03": "quit",
 }
-MODIFIED_ARROW_ACTIONS = {
-    (4, "A"): "resize_alt_up", (4, "B"): "resize_alt_down",
-    (4, "C"): "resize_alt_right", (4, "D"): "resize_alt_left",
-    (6, "A"): "resize_ctrl_up", (6, "B"): "resize_ctrl_down",
-    (6, "C"): "resize_ctrl_right", (6, "D"): "resize_ctrl_left",
-}
-
-
 @contextmanager
 def open_terminal():
     window = curses.initscr()
@@ -74,12 +69,14 @@ def open_terminal():
             curses.set_escdelay(ESCAPE_DELAY_MS)
         if hasattr(curses, "mousemask"):
             curses.mousemask(MOUSE_CLICK | MOUSE_DOUBLE_CLICK | WHEEL_UP | WHEEL_DOWN)
+        set_bracketed_paste(True)
         yield PosixTerminal(window, initialize_styles())
     finally:
         window.keypad(False)
         curses.noraw()
         curses.echo()
         curses.endwin()
+        set_bracketed_paste(False)
 
 
 def initialize_styles() -> dict[object, int]:
@@ -225,6 +222,8 @@ class PosixTerminal:
             if suffix in ESCAPE_SHORTCUTS:
                 action = ESCAPE_SHORTCUTS[suffix]
                 return Key(action) if action else None
+            if suffix == "[200~":
+                return Key("paste_text", read_bracketed_paste(self.read_input))
             action = decode_modified_arrow(suffix)
             if action is not None:
                 return Key(action)
@@ -284,16 +283,3 @@ def read_mouse() -> Click | Wheel | None:
     if buttons & MOUSE_CLICK:
         return Click(row, column)
     return None
-
-
-def decode_modified_arrow(suffix: str) -> str | None:
-    """Decode CSI arrow variants whose modifier parameter is not in terminfo."""
-    match = re.fullmatch(r"\[\d+;([0-9]+)(?:[;:]\d+)?([ABCD])", suffix)
-    if match is None:
-        return None
-    return MODIFIED_ARROW_ACTIONS.get((int(match.group(1)), match.group(2)))
-
-
-def is_modified_arrow_prefix(suffix: str) -> bool:
-    """Keep reading a CSI sequence while its modifier parameters are incomplete."""
-    return re.fullmatch(r"\[\d+(?:[;:]\d*)*", suffix) is not None

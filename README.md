@@ -54,7 +54,7 @@ Source highlighting uses a shared slightly dimmed content color for ordinary tex
 | Resize the shared pane boundaries | Shift + Alt + Arrow or Shift + Ctrl + Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Y or the source header buttons |
 | Format source | **Format** in the Source header |
-| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons; shared with the system clipboard when supported |
+| Cut / copy / paste selected source text | Ctrl+Alt+X / Ctrl+Alt+C / Ctrl+Alt+V or the source header buttons; shared with the system clipboard when supported. Terminal-native bracketed paste inserts a complete multiline block in the focused editor as one edit. |
 | Build and run Source or focused Bit Calc | F5 |
 | Scroll Assembly, Output, or Tools | Arrows, Page Up / Page Down, Home / End |
 | Cycle Tools body and toolbar (Bit Calc: memory, expression, toolbar) | Tab |

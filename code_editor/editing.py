@@ -163,7 +163,7 @@ class Editor:
         elif key.name == "delete":
             start, end = selected if selected is not None else (caret, self.buffer.following(caret))
             self.replace(start, end, "")
-        elif key.name in ("text", "enter", "indent", "tab"):
+        elif key.name in ("text", "enter", "indent", "tab", "paste_text"):
             text = {"enter": "\n", "indent": " " * TAB_WIDTH, "tab": "\t"}.get(key.name, key.text)
             start, end = selected if selected is not None else (caret, caret)
             self.replace(start, end, text)

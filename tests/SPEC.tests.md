@@ -35,3 +35,5 @@
 - `test_terminal_clipboard.py`: one-time clipboard backend discovery, cached xclip/Wayland priority, external reads, OSC 52 copy fallback, and failure tolerance.
 - `test_application_clipboard.py`: shared internal/system clipboard behavior across Source and Bit Calc.
 - `test_bitcalc_history.py`: run-only snapshot creation, eight-state cap, branch truncation, and Back/Forw button behavior.
+
+- `test_terminal_input.py` and `test_selection.py`: bracketed multiline paste arrives as one complete event and becomes one undoable editor insertion.

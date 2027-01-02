@@ -35,3 +35,5 @@ On a failed build of the unchanged source, use the parsed `main.cpp:<line>:<colu
 - `view.py`: source controls, styled visible rows, selection and caret.
 
 The Bit Calc expression uses an independent Editor and the shared syntax/selection rendering and caret placement helpers, without Source persistence, mirror or include insertion.
+
+The editor also accepts one `paste_text` key event from the terminal for bracketed terminal-native paste. Insert the entire payload, including all line breaks, as one undoable edit and clear any active selection.
