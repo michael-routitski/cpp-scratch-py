@@ -17,10 +17,10 @@ class BitCalcResult:
 
 
 def parse_registers(output: bytes) -> Registers:
-    """Require exactly five complete, ordered, binary register lines."""
+    """Require a complete, ordered binary line for every register."""
     lines = output.splitlines()
     if len(lines) != len(BITCALC_REGISTERS):
-        raise ValueError("Expected five binary register lines")
+        raise ValueError(f"Expected {len(BITCALC_REGISTERS)} binary register lines")
     result = []
     for name, line in zip(BITCALC_REGISTERS, lines):
         prefix = name.encode() + b":"
@@ -102,7 +102,8 @@ class BitCalcState:
             for name, register in zip(BITCALC_REGISTERS, self.registers)
         }
         replacements["EXPRESSION"] = expression
-        return re.sub(r"@(a|b|c|d|r|EXPRESSION)@", lambda m: replacements[m[1]], get_bitcalc_template())
+        names = "|".join((*BITCALC_REGISTERS, "EXPRESSION"))
+        return re.sub(r"@(" + names + r")@", lambda m: replacements[m[1]], get_bitcalc_template())
 
     def publish(self, result: BitCalcResult) -> None:
         if result.registers is not None:
@@ -137,4 +138,5 @@ def referenced_registers(expression: str) -> set[str]:
         " ",
         expression,
     )
-    return set(re.findall(r"\b[abcdr]\b", code))
+    names = "|".join(BITCALC_REGISTERS)
+    return set(re.findall(r"\b(" + names + r")\b", code))

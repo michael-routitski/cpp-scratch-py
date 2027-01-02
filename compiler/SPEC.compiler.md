@@ -35,4 +35,4 @@ Use 15 seconds per compiler stage and five seconds for the executable. Bound tot
 
 ## Bit Calc execution
 
-`bitcalc_run.py` uses the selected driver and flags, unique run directory, existing build and bounded process APIs, cancellation and timeouts. Compile and execute only (no assembly); parse the five labeled binary register lines from the generated program, requiring an exact valid frame and successful exit. Return an immutable result with all five register values or diagnostics, never partially update memory. Keep build diagnostics separate from runtime protocol; errors and truncation cannot publish register values.
+`bitcalc_run.py` uses the selected driver and flags, unique run directory, existing build and bounded process APIs, cancellation and timeouts. Compile and execute only (no assembly); parse exactly nine labeled binary register lines in a–h, r order from the generated program, requiring a complete valid frame and successful exit. Return an immutable result with all nine register values or diagnostics, never partially update memory. Keep build diagnostics separate from runtime protocol; errors and truncation cannot publish register values.

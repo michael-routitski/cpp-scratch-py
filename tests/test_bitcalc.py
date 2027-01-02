@@ -11,13 +11,14 @@ from application.app import Application
 from compiler.bitcalc_run import run_bitcalc
 from compiler.models import CompilerDriver, CompilerInventory, CompilerOptions, RunRequest, RunResult
 from compiler.process_posix import PosixProcesses, ProcessResult
+from config.settings import BITCALC_REGISTERS
 from file_kernel.file_posix import PosixFiles
 from terminal_kernel.types import Click, Key, Style, Wheel
 from tools_display.bitcalc import BitCalcResult, BitCalcState, parse_registers, terminated_expression
 from tools_display.bitcalc_view import BitCalcView, register_row
 
 def binary_rows(values):
-    return "".join(f"{name}:{value:064b}\n" for name, value in zip("abcdr", values)).encode()
+    return "".join(f"{name}:{value:064b}\n" for name, value in zip(BITCALC_REGISTERS, values)).encode()
 
 def values(state):
     return [int("".join(str(int(bit)) for bit in row), 2) for row in state.registers]
@@ -28,10 +29,10 @@ class MemoryTests(unittest.TestCase):
         state.expression.replace_source("a++;")
         state.edit_register(0, "bit:63")
         state.edit_register(1, "bit:0")
-        self.assertEqual(values(state), [1, 1 << 63, 0, 0, 0])
+        self.assertEqual(values(state), [1, 1 << 63] + [0] * 7)
         state.edit_register(0, "left")
         state.edit_register(1, "left")
-        self.assertEqual(values(state), [2, 0, 0, 0, 0])
+        self.assertEqual(values(state), [2] + [0] * 8)
         state.edit_register(0, "right")
         self.assertEqual(values(state)[0], 1)
         state.edit_register(0, "clear")
@@ -42,30 +43,39 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(values(state)[0], 1 << 55)
         state.edit_register(0, "or7f")
         self.assertEqual(values(state)[0], (1 << 55) | 255)
-        state.edit_register(4, "bit:63")
-        self.assertEqual(values(state), [(1 << 55) | 255, 0, 0, 0, 0])
-        state.publish(BitCalcResult(parse_registers(binary_rows([1, 2, 3, 4, 5]))))
-        state.edit_register(4, "clear")
-        self.assertEqual(values(state)[4], 5)
+        state.edit_register(7, "bit:63")
+        self.assertEqual(values(state), [(1 << 55) | 255] + [0] * 6 + [1, 0])
+        state.edit_register(8, "bit:63")
+        self.assertEqual(values(state)[8], 0)
+        state.publish(BitCalcResult(parse_registers(binary_rows(list(range(1, 10))))))
+        state.edit_register(8, "clear")
+        self.assertEqual(values(state)[8], 9)
         state.reset()
-        self.assertEqual(values(state), [0] * 5)
+        self.assertEqual(values(state), [0] * 9)
         self.assertEqual(state.expression.buffer.text, "a++;")
 
     def test_only_code_tokens_keep_prior_register_values(self):
         state = BitCalcState()
-        state.registers[4][0] = True
+        state.registers[8][0] = True
         state.expression.replace_source("""// r is a comment
 const char* text = "a";
 c = d;""")
         source = state.source()
         self.assertIn("uint64_t a = 0b" + "0" * 64 + "ULL;", source)
         self.assertIn("uint64_t d = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t e = 0b" + "0" * 64 + "ULL;", source)
         self.assertIn("uint64_t r = 0b" + "0" * 64 + "ULL;", source)
         self.assertIn('// r is a comment', source)
         state.expression.replace_source('const char* text = "r"; /* a */ r = d;')
         source = state.source()
         self.assertIn("uint64_t r = 0b" + "1" + "0" * 63 + "ULL;", source)
         self.assertIn("uint64_t d = 0b" + "0" * 63 + "0ULL;", source)
+        state.expression.replace_source('const char* text = "e"; /* f */ e = f; h = g;')
+        source = state.source()
+        self.assertIn("uint64_t e = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t f = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t g = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t h = 0b" + "0" * 64 + "ULL;", source)
 
     def test_expression_terminator_ignores_trailing_spaces_and_linebreaks(self):
         self.assertEqual(terminated_expression("  b = a   \n  "), "b = a;")
@@ -73,7 +83,7 @@ c = d;""")
         self.assertEqual(terminated_expression("  \n "), "")
 
     def test_exact_protocol_validation_and_atomic_failure(self):
-        data = binary_rows([1, 2, 3, 4, 5])
+        data = binary_rows(list(range(1, 10)))
         for malformed in (data[:-3], data + b"extra", data.replace(b"r:", b"z:"), data.replace(b"1", b"2")):
             with self.subTest(malformed=malformed):
                 with self.assertRaises(ValueError):
@@ -81,7 +91,7 @@ c = d;""")
         state = BitCalcState()
         state.publish(BitCalcResult(parse_registers(data)))
         state.publish(BitCalcResult(diagnostics=("bad",)))
-        self.assertEqual(values(state), [1, 2, 3, 4, 5])
+        self.assertEqual(values(state), list(range(1, 10)))
         self.assertEqual(state.diagnostics, ("bad",))
 
     def test_register_styles_and_clipping(self):
@@ -107,47 +117,47 @@ c = d;""")
         self.assertTrue(all(sum(len(span.text) for span in row) == 20 for row in rows))
 
 class CalculatorCompilerTests(unittest.TestCase):
-    def test_real_compiler_copies_values_and_preserves_r_across_runs(self):
+    def test_real_compiler_copies_all_nine_values_and_clears_unreferenced(self):
         driver = which("g++") or which("clang++")
         if driver is None:
             self.skipTest("No C++ compiler")
         files, processes = PosixFiles(), PosixProcesses()
         state = BitCalcState()
         state.edit_register(0, "bit:63")
-        state.expression.replace_source("b=a; c=b; d=c; r=d;")
+        state.expression.replace_source("b=a; c=b; d=c; e=d; f=e; g=f; h=g; r=h;")
         compiler = CompilerDriver("gcc" if "g++" in driver else "clang", None, Path(driver))
         def execute():
             request = RunRequest(state.source(), compiler, CompilerOptions())
             return run_bitcalc(request, files, processes, Event())
         state.publish(execute())
-        self.assertEqual(values(state), [1] * 5, state.diagnostics)
+        self.assertEqual(values(state), [1] * 9, state.diagnostics)
         state.expression.replace_source("c = a ^ b; // r is only mentioned here")
         state.publish(execute())
-        self.assertEqual(values(state), [1, 1, 0, 0, 0], state.diagnostics)
+        self.assertEqual(values(state), [1, 1, 0, 0, 0, 0, 0, 0, 0], state.diagnostics)
         state.expression.replace_source("r <<= 63; a = r;")
         state.publish(execute())
-        self.assertEqual(values(state), [0, 0, 0, 0, 0], state.diagnostics)
+        self.assertEqual(values(state), [0] * 9, state.diagnostics)
         state.edit_register(0, "bit:0")
         state.expression.replace_source("b = a  \n\n  ")
         state.publish(execute())
-        self.assertEqual(values(state), [1 << 63, 1 << 63, 0, 0, 0], state.diagnostics)
+        self.assertEqual(values(state), [1 << 63, 1 << 63] + [0] * 7, state.diagnostics)
         for code in ("invalid C++", "return 7;", "return 0;", 'std::cout << "unexpected";'):
             state.expression.replace_source(code)
             result = execute()
             self.assertIsNone(result.registers)
             self.assertTrue(result.diagnostics)
             state.publish(result)
-            self.assertEqual(values(state), [1 << 63, 1 << 63, 0, 0, 0])
+            self.assertEqual(values(state), [1 << 63, 1 << 63] + [0] * 7)
 
     def test_build_warnings_do_not_contaminate_protocol_and_no_assembly(self):
         processes = Mock()
         processes.execute.side_effect = [
             ProcessResult(b"warning: example\n", returncode=0),
-            ProcessResult(binary_rows([1, 2, 3, 4, 5]), returncode=0),
+            ProcessResult(binary_rows(list(range(1, 10))), returncode=0),
         ]
         driver = CompilerDriver("gcc", None, Path("/test/g++"))
         result = run_bitcalc(RunRequest("code", driver, CompilerOptions()), PosixFiles(), processes, Event())
-        self.assertEqual(result.registers, parse_registers(binary_rows([1, 2, 3, 4, 5])))
+        self.assertEqual(result.registers, parse_registers(binary_rows(list(range(1, 10)))))
         self.assertEqual(processes.execute.call_count, 2)
         self.assertNotIn("-S", processes.execute.call_args_list[0].args[0])
 
@@ -178,6 +188,10 @@ class ToolsIntegrationTests(unittest.TestCase):
     def test_mode_switch_and_memory_clicks_keep_expression_and_includes(self):
         self.click("category:STL")
         self.select_calculator()
+        for register_index in (4, 5, 6, 7):
+            self.click(f"bitcalc_reg:{register_index}:bit:63")
+            self.assertEqual(values(self.state)[register_index], 1)
+        self.assertEqual(values(self.state)[8], 0)
         self.click("bitcalc_reg:0:bit:63")
         self.click("bitcalc_reg:0:left")
         self.assertEqual(values(self.state)[0], 2)
@@ -217,7 +231,7 @@ class ToolsIntegrationTests(unittest.TestCase):
 
         page = self.app.compose_screen()
         hit = next(hit for hit in page.hits if hit.action == "bitcalc_copy_expression")
-        rendered = "".join(span.text for span in self.app.tools.bitcalc.row_at(5, None)[0])
+        rendered = "".join(span.text for span in self.app.tools.bitcalc.row_at(len(BITCALC_REGISTERS), None)[0])
         self.assertIn("Expression:    [Copy]", rendered)
         self.event(Click(hit.rect.row, hit.rect.column))
 
@@ -247,10 +261,10 @@ class ToolsIntegrationTests(unittest.TestCase):
         self.assertEqual(self.app.tools.mode, "bitcalc")
         self.assertEqual(values(self.state)[0], 1)
         self.assertEqual(self.state.expression.buffer.text, "b=a;")
-        future.set_result(BitCalcResult(parse_registers(binary_rows([1, 1, 0, 0, 7]))))
+        future.set_result(BitCalcResult(parse_registers(binary_rows([1, 1, 0, 0, 7, 0, 0, 0, 0]))))
         self.assertTrue(self.app.collect_jobs())
         self.assertFalse(self.state.running)
-        self.assertEqual(values(self.state), [1, 1, 0, 0, 7])
+        self.assertEqual(values(self.state), [1, 1, 0, 0, 7, 0, 0, 0, 0])
         self.assertIs(self.app.result, previous)
         self.assertEqual(self.app.output.lines, ("out",))
 
