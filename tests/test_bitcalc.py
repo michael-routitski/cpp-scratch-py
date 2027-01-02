@@ -54,6 +54,22 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(values(state), [0] * 5)
         self.assertEqual(state.expression.buffer.text, "a++;")
 
+    def test_only_code_tokens_keep_prior_register_values(self):
+        state = BitCalcState()
+        state.registers[4][0] = True
+        state.expression.replace_source("""// r is a comment
+const char* text = "a";
+c = d;""")
+        source = state.source()
+        self.assertIn("uint64_t a = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t d = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn("uint64_t r = 0b" + "0" * 64 + "ULL;", source)
+        self.assertIn('// r is a comment', source)
+        state.expression.replace_source('const char* text = "r"; /* a */ r = d;')
+        source = state.source()
+        self.assertIn("uint64_t r = 0b" + "1" + "0" * 63 + "ULL;", source)
+        self.assertIn("uint64_t d = 0b" + "0" * 63 + "0ULL;", source)
+
     def test_exact_protocol_validation_and_atomic_failure(self):
         data = binary_rows([1, 2, 3, 4, 5])
         for malformed in (data[:-3], data + b"extra", data.replace(b"r:", b"z:"), data.replace(b"1", b"2")):
@@ -104,16 +120,19 @@ class CalculatorCompilerTests(unittest.TestCase):
             return run_bitcalc(request, files, processes, Event())
         state.publish(execute())
         self.assertEqual(values(state), [1] * 5, state.diagnostics)
+        state.expression.replace_source("c = a ^ b; // r is only mentioned here")
+        state.publish(execute())
+        self.assertEqual(values(state), [1, 1, 0, 0, 0], state.diagnostics)
         state.expression.replace_source("r <<= 63; a = r;")
         state.publish(execute())
-        self.assertEqual(values(state), [1 << 63, 1, 1, 1, 1 << 63], state.diagnostics)
+        self.assertEqual(values(state), [0, 0, 0, 0, 0], state.diagnostics)
         for code in ("invalid C++", "return 7;", "return 0;", 'std::cout << "unexpected";'):
             state.expression.replace_source(code)
             result = execute()
             self.assertIsNone(result.registers)
             self.assertTrue(result.diagnostics)
             state.publish(result)
-            self.assertEqual(values(state), [1 << 63, 1, 1, 1, 1 << 63])
+            self.assertEqual(values(state), [0, 0, 0, 0, 0])
 
     def test_build_warnings_do_not_contaminate_protocol_and_no_assembly(self):
         processes = Mock()

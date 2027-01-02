@@ -69,11 +69,14 @@ class BitCalcState:
                 register[bit] = not register[bit]
 
     def source(self) -> str:
+        expression = self.expression.buffer.text
+        referenced = referenced_registers(expression)
         replacements = {
             name: "".join("1" if bit else "0" for bit in register)
+            if name in referenced else "0" * BITCALC_WIDTH
             for name, register in zip(BITCALC_REGISTERS, self.registers)
         }
-        replacements["EXPRESSION"] = self.expression.buffer.text
+        replacements["EXPRESSION"] = expression
         return re.sub(r"@(a|b|c|d|r|EXPRESSION)@", lambda m: replacements[m[1]], get_bitcalc_template())
 
     def publish(self, result: BitCalcResult) -> None:
@@ -81,3 +84,14 @@ class BitCalcState:
             self.registers = [list(register) for register in result.registers]
         self.diagnostics = result.diagnostics
         self.running = False
+
+
+def referenced_registers(expression: str) -> set[str]:
+    """Find register tokens in executable code, ignoring comments and literals."""
+    code = re.sub(
+        r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'
+        r"'(?:\\.|[^'\\])*'",
+        " ",
+        expression,
+    )
+    return set(re.findall(r"\b[abcdr]\b", code))
