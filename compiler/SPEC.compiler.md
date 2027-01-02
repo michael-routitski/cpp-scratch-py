@@ -2,7 +2,7 @@
 
 ## Overview
 
-`compiler` discovers local GCC/Clang C++ drivers, owns selection and flags, runs isolated build/assembly/execution stages, and publishes immutable inventory and result data. POSIX process mechanics stay in this package's process backend; file operations use the file kernel.
+`compiler` discovers local GCC/Clang C++ drivers, owns selection and flags, runs isolated build/assembly/execution stages, and publishes immutable inventory and result data. File operations use the file kernel. The current POSIX process backend is a legacy exception to the `*_kernel` boundary; keep its interface isolated and move its OS-specific mechanics into an appropriate kernel during an in-scope refactor.
 
 ## Discovery and options
 
@@ -31,4 +31,4 @@ Use 15 seconds per compiler stage and five seconds for the executable. Bound tot
 - `options.py`: driver selection and per-family option state.
 - `build.py`, `assembly.py`: build invocation and assembly generation/read.
 - `run.py`: stage sequencing, output aggregation and result creation.
-- `process_posix.py`: POSIX process launch, quoting, bounded capture, timeouts and cancellation.
+- `process_posix.py`: existing legacy POSIX process launch, quoting, bounded capture, timeouts and cancellation; migrate platform-specific mechanics into an appropriate kernel when refactoring this boundary.
